@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.2
+
+- **Markdown:** raw HTML embedded in Markdown is now parsed instead of shown as literal text ([#35](https://github.com/brewkits/hyper_render/discussions/35)). With `enableInlineHtml` (default), sibling nodes containing markup are re-serialised and parsed by `HtmlAdapter`, so tags spanning Markdown nodes (`<span>**a**</span>`) stay balanced. Code spans and blocks stay literal; `sanitize` / `allowedTags` still apply. Markdown inside HTML blocks is not parsed (CommonMark behaviour).
+
 ## 1.14.1
 
 - Requires `hyper_render_core: ^1.14.1`.
