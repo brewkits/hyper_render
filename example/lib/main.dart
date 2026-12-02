@@ -3159,6 +3159,17 @@ class FeedScreen extends ConsumerWidget {
 
 ---
 
+## Inline HTML in Markdown
+
+Raw HTML is parsed too: <b>bold</b>, <span style="color:#d32f2f">red text</span>,
+<mark>highlight</mark>, H<sub>2</sub>O and x<sup>2</sup>, with **Markdown** still working around it.
+
+<div style="padding:12px;background:#E3F2FD;border-radius:8px">HTML block inside Markdown</div>
+
+Code stays literal: `<b>not bold</b>`
+
+---
+
 *This Markdown content was rendered with* ***HyperRender*** *- demonstrating full GitHub Flavored Markdown support including tables, code blocks, task lists, and more!*
 ''';
 

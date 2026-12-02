@@ -2,6 +2,7 @@ import 'package:hyper_render_core/hyper_render_core.dart';
 import 'package:flutter/painting.dart';
 import 'package:markdown/markdown.dart' as md;
 import '../adapter.dart';
+import '../html/html_adapter.dart';
 import '../../utils/html_sanitizer.dart';
 
 /// Markdown to UDT adapter
@@ -120,13 +121,7 @@ class MarkdownAdapter extends ExtendedDocumentAdapter {
       final nodes = document.parseLines(lines);
 
       // Convert Markdown AST to UDT
-      final udtChildren = <UDTNode>[];
-      for (final node in nodes) {
-        final udtNode = _convertNode(node, warnings);
-        if (udtNode != null) {
-          udtChildren.add(udtNode);
-        }
-      }
+      final udtChildren = _convertChildren(nodes, warnings);
 
       stopwatch.stop();
 
@@ -161,7 +156,9 @@ class MarkdownAdapter extends ExtendedDocumentAdapter {
   /// Convert Markdown element to UDT node
   UDTNode? _convertElement(md.Element element, List<String> warnings) {
     final tag = element.tag;
-    final children = _convertChildren(element.children, warnings);
+    // Code content must stay literal even if it looks like HTML.
+    final children = _convertChildren(element.children, warnings,
+        allowHtml: tag != 'code' && tag != 'pre');
     final attributes = element.attributes;
 
     switch (tag) {
@@ -392,8 +389,27 @@ class MarkdownAdapter extends ExtendedDocumentAdapter {
   }
 
   /// Convert list of Markdown nodes to UDT nodes
-  List<UDTNode> _convertChildren(List<md.Node>? nodes, List<String> warnings) {
+  /// Matches an HTML open/close tag or comment inside a Markdown text node.
+  static final RegExp _htmlTagPattern = RegExp(r'<(?:/?[A-Za-z][^<>]*>|!--)');
+
+  List<UDTNode> _convertChildren(List<md.Node>? nodes, List<String> warnings,
+      {bool allowHtml = true}) {
     if (nodes == null || nodes.isEmpty) return [];
+
+    // package:markdown passes raw HTML through as md.Text. When
+    // [enableInlineHtml] is on and a sibling list contains such markup, the
+    // whole list is re-serialised and parsed by HtmlAdapter so that tags
+    // spanning several nodes (e.g. `<span>**a**</span>`) stay balanced.
+    if (enableInlineHtml &&
+        allowHtml &&
+        nodes.any((n) => n is md.Text && _htmlTagPattern.hasMatch(n.text))) {
+      try {
+        final html = md.renderToHtml(nodes);
+        return List<UDTNode>.of(HtmlAdapter().parse(html).children);
+      } catch (e) {
+        warnings.add('Failed to parse inline HTML: $e');
+      }
+    }
 
     final result = <UDTNode>[];
     for (final node in nodes) {
