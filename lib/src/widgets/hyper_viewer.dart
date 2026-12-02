@@ -1,3 +1,8 @@
+// `package:flutter/material.dart` is deprecated from Flutter 3.47 (moved to
+// `material_ui`), but this package supports Flutter >=3.10 where that package
+// does not exist, so the import must stay.
+// ignore_for_file: deprecated_member_use
+
 import 'dart:math' as math;
 
 import 'package:hyper_render_core/hyper_render_core.dart';
@@ -1985,7 +1990,6 @@ class _HyperViewerState extends State<HyperViewer>
       // the old 1500 because chunks are now 6000 chars (was 25000), so
       // each item is cheaper — we need fewer pixels of pre-render buffer.
       final listView = ListView.builder(
-        // ignore: deprecated_member_use
         cacheExtent: 800,
         controller: _effectiveScrollController,
         shrinkWrap: widget.shrinkWrap,

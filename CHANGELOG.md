@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.3
+
+- Silence the `package:flutter/material.dart` deprecation (Flutter 3.47+) with `ignore_for_file: deprecated_member_use` in the four files that import it. The minimum SDK is unchanged; `material_ui` does not exist on older Flutter. This restores the full static-analysis score on pub.dev when analysed with Flutter 3.50.
+- No behaviour change from 1.14.2.
+
 ## 1.14.2
 
 - **Markdown:** raw HTML embedded in Markdown is now parsed instead of shown as literal text ([#35](https://github.com/brewkits/hyper_render/discussions/35)). With `enableInlineHtml` (default), sibling nodes containing markup are re-serialised and parsed by `HtmlAdapter`, so tags spanning Markdown nodes (`<span>**a**</span>`) stay balanced. Code spans and blocks stay literal; `sanitize` / `allowedTags` still apply. Markdown inside HTML blocks is not parsed (CommonMark behaviour).
