@@ -195,6 +195,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
             children: _buildChildren(document, widgetBuilder,
                 selectable: selectable,
                 onLinkTap: onLinkTap,
+                imageLoader: imageLoader,
                 codeHighlighter: config.codeHighlighter,
                 keyframeRegistry: config.keyframeRegistry,
                 pluginRegistry: pluginRegistry,
@@ -206,6 +207,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     HyperWidgetBuilder? widgetBuilder, {
     bool selectable = true,
     void Function(String)? onLinkTap,
+    HyperImageLoader? imageLoader,
     CodeHighlighter? codeHighlighter,
     Map<String, HyperKeyframes> keyframeRegistry = const {},
     HyperPluginRegistry? pluginRegistry,
@@ -215,6 +217,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     _collectAtomicChildren(document, children, widgetBuilder,
         selectable: selectable,
         onLinkTap: onLinkTap,
+        imageLoader: imageLoader,
         codeHighlighter: codeHighlighter,
         keyframeRegistry: keyframeRegistry,
         pluginRegistry: pluginRegistry,
@@ -228,6 +231,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     HyperWidgetBuilder? widgetBuilder, {
     bool selectable = true,
     void Function(String)? onLinkTap,
+    HyperImageLoader? imageLoader,
     CodeHighlighter? codeHighlighter,
     Map<String, HyperKeyframes> keyframeRegistry = const {},
     HyperPluginRegistry? pluginRegistry,
@@ -290,6 +294,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
           onLinkTap: onLinkTap,
           // Propagate builder options:
           widgetBuilder: widgetBuilder,
+          imageLoader: imageLoader,
           config: HyperRenderConfig(
             codeHighlighter: codeHighlighter,
             keyframeRegistry: keyframeRegistry,
@@ -321,6 +326,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       childWidget ??= HyperDetailsWidget(
         detailsNode: node,
         widgetBuilder: widgetBuilder,
+        imageLoader: imageLoader,
       );
       children.add(_HyperChildWidget(
           node: node,
@@ -351,7 +357,10 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       final tableNode = node as TableNode;
       childWidget = widgetBuilder?.call(tableNode);
       childWidget ??= _buildDefaultTableWidget(tableNode,
-          selectable: selectable, onLinkTap: onLinkTap);
+          selectable: selectable,
+          onLinkTap: onLinkTap,
+          widgetBuilder: widgetBuilder,
+          imageLoader: imageLoader);
       if (childWidget != null) {
         children.add(_HyperChildWidget(
             node: node,
@@ -366,6 +375,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
         _collectAtomicChildren(child, children, widgetBuilder,
             selectable: selectable,
             onLinkTap: onLinkTap,
+            imageLoader: imageLoader,
             codeHighlighter: codeHighlighter,
             keyframeRegistry: keyframeRegistry,
             pluginRegistry: pluginRegistry,
@@ -560,7 +570,10 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
   }
 
   static Widget? _buildDefaultTableWidget(TableNode node,
-      {bool selectable = true, void Function(String)? onLinkTap}) {
+      {bool selectable = true,
+      void Function(String)? onLinkTap,
+      HyperWidgetBuilder? widgetBuilder,
+      HyperImageLoader? imageLoader}) {
     // Use horizontalScroll by default — it works correctly inside IntrinsicHeight
     // rows (LayoutBuilder blocks intrinsic dimension queries, so autoScale/fitWidth
     // can only be used for top-level tables that are never measured intrinsically).
@@ -595,6 +608,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
         document: DocumentNode(children: cellNode.children),
         selectable: false,
         onLinkTap: onLinkTap,
+        widgetBuilder: widgetBuilder,
+        imageLoader: imageLoader,
       ),
     );
   }

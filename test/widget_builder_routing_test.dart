@@ -121,4 +121,56 @@ void main() {
       expect(find.byType(SvgPicture), findsOneWidget);
     });
   });
+
+  group('nested renderers keep widgetBuilder and imageLoader', () {
+    final containers = <String, UDTNode Function(UDTNode img)>{
+      'a table cell': (img) => TableNode(children: [
+            TableRowNode(children: [
+              TableCellNode(children: [img]),
+            ]),
+          ]),
+      'a float block': (img) => BlockNode(
+            tagName: 'div',
+            style: ComputedStyle(float: HyperFloat.left),
+            children: [img],
+          ),
+      'a <details> body': (img) => BlockNode(
+            tagName: 'details',
+            attributes: {'open': ''},
+            children: [
+              BlockNode(tagName: 'summary', children: [TextNode('More')]),
+              BlockNode.p(children: [img]),
+            ],
+          ),
+    };
+
+    for (final MapEntry(key: name, value: wrap) in containers.entries) {
+      testWidgets('builds and loads an <img> inside $name', (tester) async {
+        final doc = DocumentNode(children: [
+          wrap(AtomicNode(tagName: 'img', src: 'https://example.com/a.png')),
+        ]);
+
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: HyperRenderWidget(
+              document: doc,
+              widgetBuilder: _customImage,
+              imageLoader: _fakeLoader,
+            ),
+          ),
+        ));
+        await tester.pump();
+
+        expect(find.byKey(_customKey), findsOneWidget);
+        expect(find.byType(HyperImage), findsNothing);
+        final boxes = tester
+            .renderObjectList<RenderHyperBox>(find.byType(HyperRenderWidget))
+            .toList();
+        expect(boxes.length, greaterThan(1));
+        for (final box in boxes) {
+          expect(box.imageLoader, same(_fakeLoader));
+        }
+      });
+    }
+  });
 }
