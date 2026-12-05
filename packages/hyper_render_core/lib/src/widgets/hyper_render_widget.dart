@@ -754,7 +754,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
 
     // If it's atomic (img, video), use existing logic
     if (node.type == NodeType.atomic) {
-      return _buildDefaultAtomicWidget(node as AtomicNode);
+      return widgetBuilder?.call(node) ??
+          _buildDefaultAtomicWidget(node as AtomicNode);
     }
 
     return null;
