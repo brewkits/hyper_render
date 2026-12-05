@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -255,7 +257,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     if (node.style.display == DisplayType.flex) {
       childWidget = widgetBuilder?.call(node);
       childWidget ??= _buildFlexContainerWidget(node, widgetBuilder,
-          selectable: selectable, rtl: rtl);
+          selectable: selectable, onLinkTap: onLinkTap, rtl: rtl);
       if (childWidget != null) {
         children.add(_HyperChildWidget(
             node: node,
@@ -268,7 +270,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     if (node.style.display == DisplayType.grid) {
       childWidget = widgetBuilder?.call(node);
       childWidget ??= _buildGridContainerWidget(node, widgetBuilder,
-          selectable: selectable, rtl: rtl);
+          selectable: selectable, onLinkTap: onLinkTap, rtl: rtl);
       if (childWidget != null) {
         children.add(_HyperChildWidget(
             node: node,
@@ -469,11 +471,13 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     UDTNode node,
     HyperWidgetBuilder? widgetBuilder, {
     bool selectable = false,
+    void Function(String)? onLinkTap,
     bool rtl = false,
   }) {
     final items = <GridItem>[];
     for (final child in node.children) {
-      final childWidget = _buildFlexChild(child, widgetBuilder, rtl: rtl);
+      final childWidget =
+          _buildFlexChild(child, widgetBuilder, onLinkTap: onLinkTap, rtl: rtl);
       if (childWidget != null) {
         items.add(GridItem(
           child: childWidget,
@@ -604,12 +608,14 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     UDTNode node,
     HyperWidgetBuilder? widgetBuilder, {
     bool selectable = false,
+    void Function(String)? onLinkTap,
     bool rtl = false,
   }) {
     // Recursively build children of flex container
     final flexChildren = <Widget>[];
     for (final child in node.children) {
-      final childWidget = _buildFlexChild(child, widgetBuilder, rtl: rtl);
+      final childWidget =
+          _buildFlexChild(child, widgetBuilder, onLinkTap: onLinkTap, rtl: rtl);
       if (childWidget != null) {
         // Always carry the item's ComputedStyle: the wrapping-flex renderer
         // needs `min-width`/`max-width`/`width` even on items that declare no
@@ -665,9 +671,11 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
   static Widget? _buildFlexChild(
     UDTNode node,
     HyperWidgetBuilder? widgetBuilder, {
+    void Function(String)? onLinkTap,
     bool rtl = false,
   }) {
-    final child = _buildFlexChildContent(node, widgetBuilder, rtl: rtl);
+    final child = _buildFlexChildContent(node, widgetBuilder,
+        onLinkTap: onLinkTap, rtl: rtl);
     final shift = node.style.relativeOffset(rtl: rtl);
     if (child == null || shift == Offset.zero) return child;
     return Transform.translate(offset: shift, child: child);
@@ -676,6 +684,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
   static Widget? _buildFlexChildContent(
     UDTNode node,
     HyperWidgetBuilder? widgetBuilder, {
+    void Function(String)? onLinkTap,
     bool rtl = false,
   }) {
     // If it's text content, convert to Text widget
@@ -695,31 +704,46 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       );
     }
 
-    // If it's an inline node with text children, convert to RichText
+    // An inline item is a paragraph of its own.
     if (node.type == NodeType.inline) {
-      final spans = _buildTextSpans(node);
-      if (spans.isNotEmpty) {
-        return Text.rich(
-          TextSpan(children: spans),
-          textAlign: _toTextAlign(node.style.textAlign),
-        );
-      }
+      return _buildInlineRun([node], node.style.textAlign, onLinkTap);
     }
 
     // If it's a nested flex container, recursively build it
     if (node.type == NodeType.block && node.style.display == DisplayType.flex) {
-      return _buildFlexContainerWidget(node, widgetBuilder, rtl: rtl);
+      return _buildFlexContainerWidget(node, widgetBuilder,
+          onLinkTap: onLinkTap, rtl: rtl);
     }
 
     // If it's a block, create a container
     if (node.type == NodeType.block) {
       final blockChildren = <Widget>[];
+      // Consecutive text, inline and <br> children form one paragraph, so
+      // the text flows and wraps as in the main document.
+      final run = <UDTNode>[];
+      void flushRun() {
+        if (run.isEmpty) return;
+        final paragraph =
+            _buildInlineRun(List.of(run), node.style.textAlign, onLinkTap);
+        if (paragraph != null) blockChildren.add(paragraph);
+        run.clear();
+      }
+
       for (final child in node.children) {
-        final childWidget = _buildFlexChild(child, widgetBuilder, rtl: rtl);
+        if (child.type == NodeType.text ||
+            child.type == NodeType.inline ||
+            child.type == NodeType.lineBreak) {
+          run.add(child);
+          continue;
+        }
+        flushRun();
+        final childWidget = _buildFlexChild(child, widgetBuilder,
+            onLinkTap: onLinkTap, rtl: rtl);
         if (childWidget != null) {
           blockChildren.add(childWidget);
         }
       }
+      flushRun();
 
       if (blockChildren.isEmpty) return null;
 
@@ -727,7 +751,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       // require custom painting and are not drawn on this widget path.
       final hasSolidBorder = node.style.borderWidth != EdgeInsets.zero &&
           node.style.borderStyle == HyperBorderStyle.solid;
-      return Container(
+      final container = Container(
         margin: node.style.margin,
         padding: node.style.padding,
         width: node.style.width,
@@ -750,6 +774,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
                 children: blockChildren,
               ),
       );
+      if (!_isHeading(node)) return container;
+      return Semantics(container: true, header: true, child: container);
     }
 
     // If it's atomic (img, video), use existing logic
@@ -760,25 +786,28 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     return null;
   }
 
-  /// Build TextSpans from node tree (for inline content)
-  static List<InlineSpan> _buildTextSpans(UDTNode node) {
-    final spans = <InlineSpan>[];
-
-    for (final child in node.children) {
-      if (child.type == NodeType.text) {
-        final text = (child as TextNode).text;
-        if (text.isNotEmpty) {
-          spans.add(TextSpan(
-            text: text,
-            style: child.style.toTextStyle(),
-          ));
-        }
-      } else if (child.type == NodeType.inline) {
-        spans.addAll(_buildTextSpans(child));
-      }
+  /// Builds [nodes] as one paragraph, or returns `null` when they hold
+  /// nothing but CSS whitespace.
+  static Widget? _buildInlineRun(
+    List<UDTNode> nodes,
+    HyperTextAlign align,
+    void Function(String)? onLinkTap,
+  ) {
+    if (nodes.every((node) => isCssWhitespaceOnly(node.textContent))) {
+      return null;
     }
+    return _InlineRunText(
+      nodes: nodes,
+      textAlign: _toTextAlign(align),
+      onLinkTap: onLinkTap,
+    );
+  }
 
-    return spans;
+  static bool _isHeading(UDTNode node) {
+    final tag = node.tagName;
+    if (tag == null || tag.length != 2 || tag[0] != 'h') return false;
+    final level = int.tryParse(tag[1]);
+    return level != null && level >= 1 && level <= 6;
   }
 
   @override
@@ -930,6 +959,122 @@ class _HyperFloatChildWidget extends ParentDataWidget<HyperBoxParentData> {
 
   @override
   Type get debugTypicalAncestorWidgetClass => HyperRenderWidget;
+}
+
+/// Text, inline and `<br>` nodes of a flex or grid item laid out as one
+/// paragraph. Each `<a href>` gets a [TapGestureRecognizer] that calls
+/// [onLinkTap], which also exposes it to screen readers as a link.
+class _InlineRunText extends StatefulWidget {
+  const _InlineRunText({
+    required this.nodes,
+    required this.textAlign,
+    this.onLinkTap,
+  });
+
+  final List<UDTNode> nodes;
+  final TextAlign textAlign;
+  final void Function(String)? onLinkTap;
+
+  @override
+  State<_InlineRunText> createState() => _InlineRunTextState();
+}
+
+class _InlineRunTextState extends State<_InlineRunText> {
+  final _recognizers = <TapGestureRecognizer>[];
+  late List<TextSpan> _spans;
+
+  @override
+  void initState() {
+    super.initState();
+    _spans = _buildSpans();
+  }
+
+  @override
+  void didUpdateWidget(_InlineRunText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.nodes, widget.nodes) ||
+        oldWidget.onLinkTap != widget.onLinkTap) {
+      _disposeRecognizers();
+      _spans = _buildSpans();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  List<TextSpan> _buildSpans() {
+    final spans = <TextSpan>[];
+    for (final node in widget.nodes) {
+      _addSpans(node, null, spans);
+    }
+    if (spans.isNotEmpty && spans.last.text!.endsWith(' ')) {
+      final last = spans.removeLast();
+      final text = last.text!.trimRight();
+      if (text.isNotEmpty) {
+        spans.add(TextSpan(
+            text: text, style: last.style, recognizer: last.recognizer));
+      }
+    }
+    return spans;
+  }
+
+  void _addSpans(
+    UDTNode node,
+    TapGestureRecognizer? recognizer,
+    List<TextSpan> spans,
+  ) {
+    switch (node.type) {
+      case NodeType.text:
+        var text = (node as TextNode).text;
+        final preserve = node.style.whiteSpace?.startsWith('pre') ?? false;
+        if (!preserve) {
+          // Collapse whitespace across node boundaries as CSS does.
+          text = text.replaceAll(cssWhitespaceRun, ' ');
+          final lineStart = spans.isEmpty ||
+              spans.last.text!.endsWith(' ') ||
+              spans.last.text!.endsWith('\n');
+          if (lineStart && text.startsWith(' ')) text = text.substring(1);
+        }
+        if (text.isEmpty) return;
+        spans.add(TextSpan(
+          text: text,
+          style: node.style.toTextStyle(),
+          recognizer: recognizer,
+        ));
+      case NodeType.lineBreak:
+        spans.add(const TextSpan(text: '\n'));
+      case NodeType.inline:
+        final href = node.tagName == 'a' ? node.attributes['href'] : null;
+        final onLinkTap = widget.onLinkTap;
+        if (href != null && onLinkTap != null) {
+          recognizer = TapGestureRecognizer()..onTap = () => onLinkTap(href);
+          _recognizers.add(recognizer);
+        }
+        for (final child in node.children) {
+          _addSpans(child, recognizer, spans);
+        }
+      default:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(children: _spans),
+      textAlign: widget.textAlign,
+    );
+  }
 }
 
 /// HyperImage - Image widget with context menu for copy/save/share
