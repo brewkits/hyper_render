@@ -329,7 +329,8 @@ extension _RenderHyperBoxPaint on RenderHyperBox {
       _fillPaint.shader = null; // reset shader so next fill uses color
     }
 
-    // Paint border — either full-box (all 4 sides) or left-only (blockquote)
+    // Paint border — full-box (all 4 sides), left-only (blockquote), or the
+    // top/right/bottom sides of a border without a left side (`<hr>`)
     if (decoration.borderLeftColor != null && decoration.borderLeftWidth > 0) {
       if (decoration.fullBorder) {
         _paintFullBoxBorder(
@@ -353,6 +354,14 @@ extension _RenderHyperBoxPaint on RenderHyperBox {
           _fillPaint,
         );
       }
+    } else if (decoration.borderLeftColor != null &&
+        decoration.borderStyle != HyperBorderStyle.none) {
+      _paintBorderSides(
+        canvas,
+        adjustedRect,
+        decoration.borderLeftColor!,
+        decoration.borderWidth,
+      );
     }
 
     // Restore layer if filter was applied
@@ -478,6 +487,38 @@ extension _RenderHyperBoxPaint on RenderHyperBox {
           canvas.restore();
         }
       }
+    }
+  }
+
+  /// Paint the top, right and bottom sides of a border that has no left side,
+  /// each as a filled strip of its own width along that edge of [rect].
+  void _paintBorderSides(
+    Canvas canvas,
+    Rect rect,
+    Color color,
+    EdgeInsets widths,
+  ) {
+    _fillPaint.color = color;
+    final top = widths.top.roundToDouble();
+    final right = widths.right.roundToDouble();
+    final bottom = widths.bottom.roundToDouble();
+    if (top > 0) {
+      canvas.drawRect(
+        Rect.fromLTRB(rect.left, rect.top, rect.right, rect.top + top),
+        _fillPaint,
+      );
+    }
+    if (right > 0) {
+      canvas.drawRect(
+        Rect.fromLTRB(rect.right - right, rect.top, rect.right, rect.bottom),
+        _fillPaint,
+      );
+    }
+    if (bottom > 0) {
+      canvas.drawRect(
+        Rect.fromLTRB(rect.left, rect.bottom - bottom, rect.right, rect.bottom),
+        _fillPaint,
+      );
     }
   }
 

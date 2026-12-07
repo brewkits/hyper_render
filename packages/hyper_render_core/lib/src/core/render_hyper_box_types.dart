@@ -179,6 +179,9 @@ class _BlockDecoration {
   final Gradient? backgroundGradient;
   final Color? borderLeftColor;
   final double borderLeftWidth;
+
+  /// Widths of all four sides, for a border without a left side.
+  final EdgeInsets borderWidth;
   final BorderRadius? borderRadius;
   final List<BoxShadow>? boxShadow;
   final ui.ImageFilter? filter;
@@ -197,6 +200,7 @@ class _BlockDecoration {
     this.backgroundGradient,
     this.borderLeftColor,
     this.borderLeftWidth = 0,
+    this.borderWidth = EdgeInsets.zero,
     this.borderRadius,
     this.boxShadow,
     this.filter,

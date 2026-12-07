@@ -226,10 +226,10 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
     final hasPadding = style.padding != EdgeInsets.zero;
     // The block-start fragment also carries the decoration, so a first block
     // styled only with a background or border must keep it too. Mirrors the
-    // `hasBackground || hasBorderLeft` test in _performLineLayout.
+    // `hasBackground || hasBorder` test in _performLineLayout.
     final hasDecoration = style.backgroundColor != null ||
         style.backgroundGradient != null ||
-        (style.borderColor != null && style.borderWidth.left > 0);
+        (style.borderColor != null && style.borderWidth != EdgeInsets.zero);
     if (effectiveMarginTop > 0 ||
         _fragments.isNotEmpty ||
         hasWidthConstraint ||
@@ -1143,13 +1143,13 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
         // getAvailableWidth() recomputes against this block's constraints.
         _cachedAvailableWidth = null;
 
-        // Track this block for decoration (background, border-left, border-radius)
+        // Track this block for decoration (background, border, border-radius)
         final style = fragment.style;
         final hasBackground =
             style.backgroundColor != null || style.backgroundGradient != null;
-        final hasBorderLeft =
-            style.borderColor != null && style.borderWidth.left > 0;
-        if (hasBackground || hasBorderLeft) {
+        final hasBorder =
+            style.borderColor != null && style.borderWidth != EdgeInsets.zero;
+        if (hasBackground || hasBorder) {
           // The painted box: inside the margins, outside this block's padding.
           // Flex and grid containers apply their margins in the child widget, so
           // their canvas decoration has to match it here.
@@ -1243,6 +1243,8 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
             final fullBorder = style.borderWidth.top > 0 ||
                 style.borderWidth.right > 0 ||
                 style.borderWidth.bottom > 0;
+            // A flex container's widget draws its own border sides.
+            final isFlex = style.display == DisplayType.flex;
             _blockDecorations.add(_BlockDecoration(
               node: fragment.sourceNode,
               rect: Rect.fromLTRB(blockLeftX, startY, blockRightX, currentY),
@@ -1250,6 +1252,7 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
               backgroundGradient: style.backgroundGradient,
               borderLeftColor: style.borderColor,
               borderLeftWidth: style.borderWidth.left,
+              borderWidth: isFlex ? EdgeInsets.zero : style.borderWidth,
               borderRadius: style.borderRadius,
               boxShadow: style.boxShadow,
               fullBorder: fullBorder,
