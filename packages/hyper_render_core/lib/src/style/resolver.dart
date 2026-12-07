@@ -2991,7 +2991,9 @@ class StyleResolver {
 
   void _applyBorderSideColor(ComputedStyle style, Color? color) {
     if (color == null) {
-      style.borderColor ??= const Color(0xFF000000);
+      if (!style.isExplicitlySet('border-color')) {
+        style.borderColor = const Color(0xFF000000);
+      }
       return;
     }
     style.borderColor = color;

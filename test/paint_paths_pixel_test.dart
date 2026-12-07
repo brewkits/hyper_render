@@ -92,6 +92,29 @@ void main() {
     });
   }
 
+  testWidgets('a side border without a colour paints black on a blockquote',
+      (tester) async {
+    const black = Color(0xFF000000);
+    const indigo = Color(0xFF6366F1);
+    final plain = await render(tester, '<blockquote>Quote</blockquote>');
+    final plainBlack = await countPixels(tester, plain, black, tolerance: 10);
+    final styled = await render(tester,
+        '<blockquote style="border-left: 4px solid">Quote</blockquote>');
+    expect(await countPixels(tester, plain, indigo), greaterThan(100));
+    expect(await countPixels(tester, styled, indigo), 0);
+    expect(await countPixels(tester, styled, black, tolerance: 10),
+        greaterThan(plainBlack + 100));
+  });
+
+  testWidgets('a side border without a colour keeps the colour the page set',
+      (tester) async {
+    final image = await render(
+        tester,
+        '<div style="border: 2px solid #ff0000; border-top: 4px solid; '
+        'padding: 8px">x</div>');
+    expect(await countPixels(tester, image, red), greaterThan(200));
+  });
+
   testWidgets('dashed leaves gaps a solid border does not', (tester) async {
     final solid = await countPixels(
         tester,
