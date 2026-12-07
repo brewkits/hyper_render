@@ -147,13 +147,16 @@ class HyperViewer extends StatefulWidget {
   /// built-in behavior.
   ///
   /// `<img>` nodes with an SVG source reach this builder too. Return `null`
-  /// for them to keep the built-in `flutter_svg` rendering.
+  /// for them, or call [buildSvgWidget], to keep the built-in `flutter_svg`
+  /// rendering. A builder that returns a widget for every `<img>` would
+  /// otherwise replace SVGs with a widget that may not render them.
   ///
-  /// Example — replace all `<img>` nodes with a custom cached-network-image:
+  /// Example — replace raster `<img>` nodes with a custom cached-network-image
+  /// and keep the built-in SVG rendering:
   /// ```dart
   /// widgetBuilder: (node) {
   ///   if (node is AtomicNode && node.tagName == 'img' && node.src != null) {
-  ///     return CachedNetworkImage(imageUrl: node.src!);
+  ///     return buildSvgWidget(node) ?? CachedNetworkImage(imageUrl: node.src!);
   ///   }
   ///   return null; // use default rendering
   /// },
