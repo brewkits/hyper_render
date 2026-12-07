@@ -3638,14 +3638,17 @@ class StyleResolver {
 
   /// Whether [box] keeps the decorations of its ancestors away from its
   /// content: it is out of flow or an inline-block. A flex or grid item is
-  /// blockified, so `display: inline-block` does not make it atomic.
+  /// blockified and does not float (CSS Flexbox 1 §3, CSS Grid 1 §5.1), so
+  /// neither `display: inline-block` nor `float` stops the decorations.
   bool _stopsDecorationPropagation(UDTNode box) {
     final style = box.style;
-    if (style.float != HyperFloat.none) return true;
     if (style.position == 'absolute' || style.position == 'fixed') return true;
-    if (style.display != DisplayType.inlineBlock) return false;
     final container = box.parent?.style.display;
-    return container != DisplayType.flex && container != DisplayType.grid;
+    if (container == DisplayType.flex || container == DisplayType.grid) {
+      return false;
+    }
+    return style.float != HyperFloat.none ||
+        style.display == DisplayType.inlineBlock;
   }
 
   // ============================================

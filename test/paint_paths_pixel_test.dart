@@ -16,6 +16,7 @@ void main() {
     WidgetTester tester,
     String html, {
     bool debugBounds = false,
+    String? customCss,
     void Function(RenderHyperBox box)? before,
   }) async {
     await tester.pumpWidget(MaterialApp(
@@ -28,6 +29,7 @@ void main() {
             height: 300,
             child: HyperViewer(
               html: html,
+              customCss: customCss,
               mode: HyperRenderMode.sync,
               selectable: true,
               debugShowHyperRenderBounds: debugBounds,
@@ -74,6 +76,27 @@ void main() {
       }
     }
     return n;
+  }
+
+  Future<Set<int>> rowsWithColor(
+      WidgetTester tester, ui.Image image, Color color) async {
+    late ByteData data;
+    await tester.runAsync(() async {
+      data =
+          (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
+    });
+    final r = (color.r * 255).round(),
+        g = (color.g * 255).round(),
+        b = (color.b * 255).round();
+    final rows = <int>{};
+    for (var i = 0; i < data.lengthInBytes; i += 4) {
+      if ((data.getUint8(i) - r).abs() <= 40 &&
+          (data.getUint8(i + 1) - g).abs() <= 40 &&
+          (data.getUint8(i + 2) - b).abs() <= 40) {
+        rows.add(i ~/ 4 ~/ image.width);
+      }
+    }
+    return rows;
   }
 
   const red = Color(0xFFFF0000);
@@ -183,6 +206,12 @@ void main() {
     'an inline-block item of a decorated flex container':
         '<div style="display: flex; $blockLine">'
             '<span style="display: inline-block">two words</span></div>',
+    'an inline-block item of a decorated grid container':
+        '<div style="display: grid; $blockLine">'
+            '<span style="display: inline-block">two words</span></div>',
+    'a floated item of a decorated flex container':
+        '<div style="display: flex; $blockLine">'
+            '<div style="float: left">two words</div></div>',
     'a table cell inside a decorated div': '<div style="$blockLine">'
         '<table><tr><td>two words</td></tr></table></div>',
     'a cell of a decorated table':
@@ -199,6 +228,7 @@ void main() {
     'a float': 'float: left',
     'an inline-block': 'display: inline-block',
     'an absolutely positioned element': 'position: absolute',
+    'a fixed-position element': 'position: fixed',
   };
   for (final MapEntry(key: name, value: style) in outOfLine.entries) {
     testWidgets('$name inside a decorated block does not get the line',
@@ -214,6 +244,19 @@ void main() {
     });
   }
 
+  testWidgets('a float inside a decorated block keeps its own line',
+      (tester) async {
+    final image = await render(
+        tester,
+        '<div style="$blockLine">'
+        '<span style="float: left; text-decoration: underline; '
+        'color: transparent; text-decoration-color: #0000ff">two words</span>'
+        '</div>');
+    expect(await countPixels(tester, image, const Color(0xFF0000FF)),
+        greaterThan(300));
+    expect(await countPixels(tester, image, red), 0);
+  });
+
   testWidgets('another viewer draws the same text without the line',
       (tester) async {
     // Text painters are cached across viewers by text and style.
@@ -223,6 +266,45 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     final plain = await render(
         tester, '<p style="font-size: 40px; color: transparent">two words</p>');
+    expect(await countPixels(tester, plain, red), 0);
+  });
+
+  testWidgets('another viewer draws its own line on the same text',
+      (tester) async {
+    final underlined = await render(tester,
+        '<p style="font-size: 40px"><u style="$redLine">two words</u></p>');
+    await tester.pumpWidget(const SizedBox());
+    final struck = await render(tester,
+        '<p style="font-size: 40px"><s style="$redLine">two words</s></p>');
+    final underlineRows = await rowsWithColor(tester, underlined, red);
+    final strikeRows = await rowsWithColor(tester, struck, red);
+    expect(underlineRows, isNotEmpty);
+    expect(strikeRows, isNotEmpty);
+    expect(strikeRows.intersection(underlineRows), isEmpty);
+  });
+
+  testWidgets('another viewer draws the same line in its own colour',
+      (tester) async {
+    final redUnderline = await render(tester,
+        '<p style="font-size: 40px"><u style="$redLine">two words</u></p>');
+    expect(await countPixels(tester, redUnderline, red), greaterThan(300));
+    await tester.pumpWidget(const SizedBox());
+    final blueUnderline = await render(
+        tester,
+        '<p style="font-size: 40px"><u style="color: transparent; '
+        'text-decoration-color: #0000ff">two words</u></p>');
+    expect(await countPixels(tester, blueUnderline, const Color(0xFF0000FF)),
+        greaterThan(300));
+    expect(await countPixels(tester, blueUnderline, red), 0);
+  });
+
+  testWidgets('customCss can remove the link underline', (tester) async {
+    const link = '<p style="font-size: 40px">'
+        '<a href="https://example.com" style="$redLine">two words</a></p>';
+    final underlined = await render(tester, link);
+    expect(await countPixels(tester, underlined, red), greaterThan(300));
+    final plain =
+        await render(tester, link, customCss: 'a { text-decoration: none }');
     expect(await countPixels(tester, plain, red), 0);
   });
 

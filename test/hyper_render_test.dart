@@ -134,6 +134,44 @@ void main() {
       final span = doc.children[0];
       expect(span.style.fontSize, equals(20));
     });
+
+    test('combines the decorations of nested elements on their text', () {
+      final text = TextNode('Struck and underlined');
+      final doc = DocumentNode(children: [
+        InlineNode(tagName: 's', children: [
+          InlineNode(tagName: 'u', children: [text]),
+        ]),
+      ]);
+
+      resolver.resolveStyles(doc);
+
+      expect(
+        text.style.textDecoration,
+        equals(TextDecoration.combine(
+            [TextDecoration.underline, TextDecoration.lineThrough])),
+      );
+    });
+
+    test('takes the decoration colour of the nearest decorated element', () {
+      final text = TextNode('Decorated');
+      final doc = DocumentNode(children: [
+        InlineNode(
+          tagName: 'u',
+          attributes: {'style': 'text-decoration-color: #0000ff'},
+          children: [
+            InlineNode(
+              tagName: 's',
+              attributes: {'style': 'text-decoration-color: #ff0000'},
+              children: [text],
+            ),
+          ],
+        ),
+      ]);
+
+      resolver.resolveStyles(doc);
+
+      expect(text.style.textDecorationColor, equals(const Color(0xFFFF0000)));
+    });
   });
 
   group('UDT Node', () {
