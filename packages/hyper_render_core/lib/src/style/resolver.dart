@@ -3608,15 +3608,16 @@ class StyleResolver {
     }
   }
 
-  /// Gives a text node the text decorations of its inline ancestors and of
-  /// the block that contains them.
+  /// Gives a text node the text decorations of the elements around it.
   ///
   /// `text-decoration` does not inherit, but CSS propagates it: an element's
   /// underline or line-through is drawn across all the text inside it, in
   /// that element's `text-decoration-color` (its `color` by default), and a
-  /// descendant cannot remove it with `text-decoration: none` (CSS Text
-  /// Decoration 3, §2). The renderers draw text with the text node's own
-  /// style, so the decoration has to be set there.
+  /// descendant cannot remove it with `text-decoration: none`. Floats,
+  /// absolutely positioned elements and inline-blocks do not get the
+  /// decorations of the elements around them (CSS Text Decoration 3, §2).
+  /// The renderers draw text with the text node's own style, so the
+  /// decoration has to be set there.
   void _applyPropagatedDecorations(ComputedStyle style, TextNode node) {
     final propagated = <TextDecoration>[];
     Color? color;
@@ -3626,13 +3627,25 @@ class StyleResolver {
         propagated.add(decoration);
         color ??= box.style.textDecorationColor ?? box.style.color;
       }
-      if (box.type != NodeType.inline) break;
+      if (_stopsDecorationPropagation(box)) break;
     }
     if (propagated.isEmpty) return;
     final own = style.textDecoration;
     style.textDecoration =
         TextDecoration.combine([if (own != null) own, ...propagated]);
     style.textDecorationColor ??= color;
+  }
+
+  /// Whether [box] keeps the decorations of its ancestors away from its
+  /// content: it is out of flow or an inline-block. A flex or grid item is
+  /// blockified, so `display: inline-block` does not make it atomic.
+  bool _stopsDecorationPropagation(UDTNode box) {
+    final style = box.style;
+    if (style.float != HyperFloat.none) return true;
+    if (style.position == 'absolute' || style.position == 'fixed') return true;
+    if (style.display != DisplayType.inlineBlock) return false;
+    final container = box.parent?.style.display;
+    return container != DisplayType.flex && container != DisplayType.grid;
   }
 
   // ============================================

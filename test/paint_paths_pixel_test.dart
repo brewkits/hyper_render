@@ -169,6 +169,51 @@ void main() {
     expect(await countPixels(tester, image, red), greaterThan(300));
   });
 
+  const blockLine = 'font-size: 40px; text-decoration: underline; $redLine';
+  const throughBlocks = {
+    'a block inside a link':
+        '<a href="https://example.com" style="font-size: 40px; $redLine">'
+            '<div>two words</div></a>',
+    'a paragraph inside a decorated div':
+        '<div style="$blockLine"><p>two words</p></div>',
+    'a block item of a decorated flex container':
+        '<div style="display: flex; $blockLine"><div>two words</div></div>',
+    'a block item of a decorated grid container':
+        '<div style="display: grid; $blockLine"><div>two words</div></div>',
+    'an inline-block item of a decorated flex container':
+        '<div style="display: flex; $blockLine">'
+            '<span style="display: inline-block">two words</span></div>',
+    'a table cell inside a decorated div': '<div style="$blockLine">'
+        '<table><tr><td>two words</td></tr></table></div>',
+    'a cell of a decorated table':
+        '<table style="$blockLine"><tr><td>two words</td></tr></table>',
+  };
+  for (final MapEntry(key: name, value: html) in throughBlocks.entries) {
+    testWidgets('the decoration reaches the text of $name', (tester) async {
+      final image = await render(tester, html);
+      expect(await countPixels(tester, image, red), greaterThan(300));
+    });
+  }
+
+  const outOfLine = {
+    'a float': 'float: left',
+    'an inline-block': 'display: inline-block',
+    'an absolutely positioned element': 'position: absolute',
+  };
+  for (final MapEntry(key: name, value: style) in outOfLine.entries) {
+    testWidgets('$name inside a decorated block does not get the line',
+        (tester) async {
+      final image = await render(
+          tester,
+          '<div style="$blockLine">'
+          '<span style="$style; color: #0000ff">two words</span></div>');
+      // Blue glyphs show the text is drawn; a line would show between words.
+      expect(await countPixels(tester, image, const Color(0xFF0000FF)),
+          greaterThan(1000));
+      expect(await countPixels(tester, image, red), 0);
+    });
+  }
+
   testWidgets('another viewer draws the same text without the line',
       (tester) async {
     // Text painters are cached across viewers by text and style.
