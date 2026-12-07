@@ -34,6 +34,29 @@ void main() {
       expect(red.width, 400);
     });
 
+    testWidgets('border:none;border-top paints the top border', (tester) async {
+      await pumpHtml(
+        tester,
+        '<p>A</p><hr style="border:none;border-top:1px solid $probeRed">'
+        '<p>B</p>',
+      );
+      final red = (await capture(tester)).extent(isRed);
+      expect(red, isNotNull);
+      expect(red!.top, 48);
+      expect(red.height, 1);
+      expect(red.width, 400);
+    });
+
+    testWidgets('border-style:none after border-top paints no rule',
+        (tester) async {
+      await pumpHtml(
+        tester,
+        '<p>A</p><hr style="border-top:1px solid $probeRed;border-style:none">'
+        '<p>B</p>',
+      );
+      expect((await capture(tester)).extent(isRed), isNull);
+    });
+
     testWidgets('margin moves the rule', (tester) async {
       await pumpHtml(
         tester,
@@ -57,6 +80,20 @@ void main() {
           tester,
           '<div style="border-top:2px solid $probeRed">AAA'
           '</div>');
+      final red = (await capture(tester)).extent(isRed);
+      expect(red, isNotNull);
+      expect(red!.top, 0);
+      expect(red.bottom, 1);
+      expect(red.left, 48);
+      expect(red.right, 399);
+    });
+
+    testWidgets('border:none;border-top paints along the top edge',
+        (tester) async {
+      await pumpHtml(
+        tester,
+        '<div style="border:none;border-top:2px solid $probeRed">AAA</div>',
+      );
       final red = (await capture(tester)).extent(isRed);
       expect(red, isNotNull);
       expect(red!.top, 0);

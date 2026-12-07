@@ -354,8 +354,7 @@ extension _RenderHyperBoxPaint on RenderHyperBox {
           _fillPaint,
         );
       }
-    } else if (decoration.borderLeftColor != null &&
-        decoration.borderStyle != HyperBorderStyle.none) {
+    } else if (decoration.borderLeftColor != null) {
       _paintBorderSides(
         canvas,
         adjustedRect,

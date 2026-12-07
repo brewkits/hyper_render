@@ -1245,6 +1245,11 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
                 style.borderWidth.bottom > 0;
             // A flex container's widget draws its own border sides.
             final isFlex = style.display == DisplayType.flex;
+            double sideWidth(double width, HyperBorderStyle? sideStyle) =>
+                (sideStyle ?? style.borderStyle) == HyperBorderStyle.none
+                    ? 0
+                    : width;
+            final widths = style.borderWidth;
             _blockDecorations.add(_BlockDecoration(
               node: fragment.sourceNode,
               rect: Rect.fromLTRB(blockLeftX, startY, blockRightX, currentY),
@@ -1252,7 +1257,14 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
               backgroundGradient: style.backgroundGradient,
               borderLeftColor: style.borderColor,
               borderLeftWidth: style.borderWidth.left,
-              borderWidth: isFlex ? EdgeInsets.zero : style.borderWidth,
+              borderWidth: isFlex
+                  ? EdgeInsets.zero
+                  : EdgeInsets.fromLTRB(
+                      sideWidth(widths.left, style.borderLeftStyle),
+                      sideWidth(widths.top, style.borderTopStyle),
+                      sideWidth(widths.right, style.borderRightStyle),
+                      sideWidth(widths.bottom, style.borderBottomStyle),
+                    ),
               borderRadius: style.borderRadius,
               boxShadow: style.boxShadow,
               fullBorder: fullBorder,

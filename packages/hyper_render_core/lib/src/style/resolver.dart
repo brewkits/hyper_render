@@ -2284,6 +2284,10 @@ class StyleResolver {
         final borderStyle = _parseBorderStyle(value);
         if (borderStyle != null) {
           style.borderStyle = borderStyle;
+          style.borderTopStyle = null;
+          style.borderRightStyle = null;
+          style.borderBottomStyle = null;
+          style.borderLeftStyle = null;
           style.markExplicitlySet('border-style');
         }
         break;
