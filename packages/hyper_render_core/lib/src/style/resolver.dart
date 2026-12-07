@@ -899,6 +899,7 @@ class StyleResolver {
     // 4. Inherit from parent
     _applyInheritance(style, parentStyle);
     _applyReadabilityGuard(style);
+    if (node is TextNode) _applyPropagatedDecorations(style, node);
 
     // Store computed style on node
     node.style = style;
@@ -3605,6 +3606,33 @@ class StyleResolver {
       inherited.addAll(style.customProperties); // child overrides parent
       style.customProperties = inherited;
     }
+  }
+
+  /// Gives a text node the text decorations of its inline ancestors and of
+  /// the block that contains them.
+  ///
+  /// `text-decoration` does not inherit, but CSS propagates it: an element's
+  /// underline or line-through is drawn across all the text inside it, in
+  /// that element's `text-decoration-color` (its `color` by default), and a
+  /// descendant cannot remove it with `text-decoration: none` (CSS Text
+  /// Decoration 3, §2). The renderers draw text with the text node's own
+  /// style, so the decoration has to be set there.
+  void _applyPropagatedDecorations(ComputedStyle style, TextNode node) {
+    final propagated = <TextDecoration>[];
+    Color? color;
+    for (UDTNode? box = node.parent; box != null; box = box.parent) {
+      final decoration = box.style.textDecoration;
+      if (decoration != null && decoration != TextDecoration.none) {
+        propagated.add(decoration);
+        color ??= box.style.textDecorationColor ?? box.style.color;
+      }
+      if (box.type != NodeType.inline) break;
+    }
+    if (propagated.isEmpty) return;
+    final own = style.textDecoration;
+    style.textDecoration =
+        TextDecoration.combine([if (own != null) own, ...propagated]);
+    style.textDecorationColor ??= color;
   }
 
   // ============================================

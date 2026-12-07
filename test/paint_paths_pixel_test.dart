@@ -130,6 +130,57 @@ void main() {
         greaterThan(100));
   });
 
+  // Transparent text: solid test-font glyphs would cover the line.
+  const redLine = 'color: transparent; text-decoration-color: #ff0000';
+  const decorated = {
+    'a[href]': '<a href="https://example.com" style="$redLine">two words</a>',
+    'u': '<u style="$redLine">two words</u>',
+    's': '<s style="$redLine">two words</s>',
+    'del': '<del style="$redLine">two words</del>',
+    'span with text-decoration':
+        '<span style="text-decoration: underline; $redLine">two words</span>',
+  };
+  for (final MapEntry(key: name, value: inline) in decorated.entries) {
+    testWidgets('$name draws its decoration across the text inside it',
+        (tester) async {
+      final image =
+          await render(tester, '<p style="font-size: 40px">$inline</p>');
+      // "two words" is 360px wide; a 1px line across all of it is 360px.
+      expect(await countPixels(tester, image, red), greaterThan(300));
+    });
+  }
+
+  testWidgets('a link underline reaches nested elements that remove theirs',
+      (tester) async {
+    final image = await render(
+        tester,
+        '<p style="font-size: 40px">'
+        '<a href="https://example.com" style="$redLine">'
+        '<strong style="text-decoration: none">two words</strong></a></p>');
+    expect(await countPixels(tester, image, red), greaterThan(300));
+  });
+
+  testWidgets('a link underline has the link colour', (tester) async {
+    final image = await render(
+        tester,
+        '<p style="font-size: 40px">'
+        '<a href="https://example.com" style="color: #ff0000">'
+        '<span style="color: transparent">two words</span></a></p>');
+    expect(await countPixels(tester, image, red), greaterThan(300));
+  });
+
+  testWidgets('another viewer draws the same text without the line',
+      (tester) async {
+    // Text painters are cached across viewers by text and style.
+    final decorated = await render(tester,
+        '<p style="font-size: 40px"><u style="$redLine">two words</u></p>');
+    expect(await countPixels(tester, decorated, red), greaterThan(300));
+    await tester.pumpWidget(const SizedBox());
+    final plain = await render(
+        tester, '<p style="font-size: 40px; color: transparent">two words</p>');
+    expect(await countPixels(tester, plain, red), 0);
+  });
+
   testWidgets('debugShowHyperRenderBounds outlines line rows', (tester) async {
     const html = '<p>Debug bounds paint outlines</p>';
     final plain = await render(tester, html);
