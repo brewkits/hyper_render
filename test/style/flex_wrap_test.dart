@@ -117,6 +117,20 @@ void main() {
       expect(cardWidth(tester, 'Card 3'), closeTo(500, 0.5));
     });
 
+    testWidgets('a line full to within float error neither grows nor shrinks',
+        (tester) async {
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex:1 1 200.004px;">E1</div>
+  <div style="flex:1 1 200.004px;">E2</div>
+</div>''';
+      await pumpHtml(tester, html, width: 400);
+      expect(tester.takeException(), isNull);
+      expect(cardTop(tester, 'E1'), cardTop(tester, 'E2'));
+      expect(cardWidth(tester, 'E1'), closeTo(200.004, 0.0001));
+      expect(cardWidth(tester, 'E2'), closeTo(200.004, 0.0001));
+    });
+
     testWidgets('all three fit on one row when the container is wide',
         (tester) async {
       // 220*3 + 14*2 = 688 ≤ 800 → one row, each grows to (800-28)/3 = 257.33
@@ -132,12 +146,12 @@ void main() {
       const html = '''
 <div style="display:flex;flex-wrap:wrap;">
   <div style="flex:0 0 50px;min-width:180px;">Wide</div>
-  <div style="flex:0 0 50px;">Narrow</div>
+  <div style="flex:0 0 50px;">N</div>
 </div>''';
       await pumpHtml(tester, html, width: 400);
       expect(tester.takeException(), isNull);
       expect(cardWidth(tester, 'Wide'), closeTo(180, 0.5));
-      expect(cardWidth(tester, 'Narrow'), closeTo(50, 0.5));
+      expect(cardWidth(tester, 'N'), closeTo(50, 0.5));
     });
 
     testWidgets('bare `flex: 1` children share the row equally',
@@ -474,6 +488,162 @@ void main() {
       expect(cardTop(tester, 'tiny'), cardTop(tester, 'a longer label'));
       expect(cardWidth(tester, 'tiny'),
           lessThan(cardWidth(tester, 'a longer label')));
+    });
+  });
+
+  group('automatic minimum size (min-width: auto)', () {
+    // CSS Flexbox §4.5: a flex item's `min-width: auto` is its min-content
+    // width, and line breaking uses the flex basis clamped by that minimum
+    // (§9.3). Browsers put each of these cards on its own line.
+    const cardCss = '<style>.cards{display:flex;flex-wrap:wrap;gap:12px;}'
+        '.card{flex:1 1 140px;padding:16px;}.card h3{margin:0;}'
+        '.card p{margin:0;}</style>';
+    const cardHtml = '<div class="cards">'
+        '<div class="card"><h3>Startups</h3><p>See the forum</p></div>'
+        '<div class="card"><h3>Investors</h3><p>Read about us</p></div>'
+        '</div>';
+
+    Future<void> pumpScaled(WidgetTester tester, String html) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: 370, child: HyperViewer(html: html)),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a card narrower than its longest word moves to its own line',
+        (tester) async {
+      await pumpScaled(tester, cardCss + cardHtml);
+      expect(tester.takeException(), isNull);
+      expect(cardTop(tester, 'Investors'),
+          greaterThan(cardTop(tester, 'Startups')));
+      expect(cardWidth(tester, 'Startups'), closeTo(370, 0.5));
+      expect(cardWidth(tester, 'Investors'), closeTo(370, 0.5));
+    });
+
+    testWidgets('an explicit min-width: 0 still lets the cards share a line',
+        (tester) async {
+      await pumpScaled(
+          tester, '$cardCss<style>.card{min-width:0;}</style>$cardHtml');
+      expect(tester.takeException(), isNull);
+      expect(cardTop(tester, 'Investors'), cardTop(tester, 'Startups'));
+      expect(cardWidth(tester, 'Startups'), closeTo(179, 0.5));
+    });
+
+    testWidgets('overflow other than visible turns the automatic minimum off',
+        (tester) async {
+      await pumpScaled(
+          tester, '$cardCss<style>.card{overflow:hidden;}</style>$cardHtml');
+      expect(tester.takeException(), isNull);
+      expect(cardTop(tester, 'Investors'), cardTop(tester, 'Startups'));
+      expect(cardWidth(tester, 'Startups'), closeTo(179, 0.5));
+    });
+
+    testWidgets('a sibling absorbs the space an item cannot give up',
+        (tester) async {
+      // Both bases are 0, so each would get 150, but the word is about 200
+      // wide: that item stops at its minimum and the other takes the rest.
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex:1;font-size:20px;">ABCDEFGHIJ</div>
+  <div style="flex:1;font-size:20px;">K</div>
+</div>''';
+      await pumpHtml(tester, html, width: 300);
+      expect(tester.takeException(), isNull);
+      expect(cardTop(tester, 'ABCDEFGHIJ'), cardTop(tester, 'K'));
+      final long = cardWidth(tester, 'ABCDEFGHIJ');
+      expect(long, greaterThan(150));
+      expect(long + cardWidth(tester, 'K'), closeTo(300, 0.5));
+      expect(tester.getSize(find.text('ABCDEFGHIJ')).height,
+          tester.getSize(find.text('K')).height);
+    });
+
+    testWidgets('flex: 1 items with different content still split evenly',
+        (tester) async {
+      // Free space is shared from the flex basis (0), not from the minimum.
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex:1;">short</div>
+  <div style="flex:1;">a much longer label</div>
+</div>''';
+      await pumpHtml(tester, html, width: 400);
+      expect(tester.takeException(), isNull);
+      expect(cardWidth(tester, 'short'), closeTo(200, 0.5));
+      expect(cardWidth(tester, 'a much longer label'), closeTo(200, 0.5));
+    });
+
+    testWidgets('an image with a percentage max-width does not widen its card',
+        (tester) async {
+      // CSS Sizing 3 §5.2.1: such an image's min-content contribution is 0.
+      const card = '<div style="flex:1 1 140px;">'
+          '<img src="https://img.test/wide.png" width="600" '
+          'style="max-width:100%"></div>';
+      await pumpHtml(
+        tester,
+        '<div style="display:flex;flex-wrap:wrap;">$card$card</div>',
+        width: 400,
+      );
+      expect(tester.takeException(), isNull);
+      final items = find.byType(FlexWrapItem);
+      expect(
+          tester.getTopLeft(items.at(1)).dy, tester.getTopLeft(items.at(0)).dy);
+      expect(tester.getSize(items.at(0)).width, closeTo(200, 0.5));
+      expect(tester.getSize(items.at(1)).width, closeTo(200, 0.5));
+    });
+  });
+
+  group('non-finite flex factors', () {
+    testWidgets('flex-grow: 1e999 lays out with finite sizes', (tester) async {
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex-grow:1e999;flex-basis:10px;">G1</div>
+  <div style="flex:1 1 10px;">G2</div>
+</div>''';
+      await pumpHtml(tester, html, width: 400);
+      expect(tester.takeException(), isNull);
+      final first = cardWidth(tester, 'G1');
+      final second = cardWidth(tester, 'G2');
+      expect(first.isFinite, isTrue);
+      expect(second.isFinite, isTrue);
+      expect(cardTop(tester, 'G1'), cardTop(tester, 'G2'));
+      expect(first + second, closeTo(400, 0.5));
+    });
+
+    testWidgets('a shrink factor whose product overflows lays out',
+        (tester) async {
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex:1 1e300 1e10px;">S1</div>
+  <div style="flex:1 1 10px;">S2</div>
+</div>''';
+      await pumpHtml(tester, html, width: 400);
+      expect(tester.takeException(), isNull);
+      expect(cardWidth(tester, 'S1'), closeTo(400, 0.5));
+      expect(cardWidth(tester, 'S2'), closeTo(400, 0.5));
+      expect(cardTop(tester, 'S2'), greaterThan(cardTop(tester, 'S1')));
+    });
+
+    testWidgets('a negative flex-basis whose free space overflows lays out',
+        (tester) async {
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex:1 1 -1e308px;">B1</div>
+  <div style="flex:1 1 -1e308px;">B2</div>
+</div>''';
+      await pumpHtml(tester, html, width: 400);
+      expect(tester.takeException(), isNull);
+      expect(cardWidth(tester, 'B1').isFinite, isTrue);
+      expect(cardWidth(tester, 'B2').isFinite, isTrue);
+      expect(cardTop(tester, 'B1'), cardTop(tester, 'B2'));
     });
   });
 
