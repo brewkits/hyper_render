@@ -1,5 +1,9 @@
 # Changelog — hyper_render_core
 
+## 1.15.2
+
+- Silence the `package:flutter/material.dart` deprecation reported by Flutter 3.50 analysis, as the root package did in 1.14.3. No behaviour change.
+
 ## 1.15.1
 
 - **Dark surface:** dimmed `<hr>`, `<th>`/`<thead>` background and table grid (new `StyleResolver.darkRuleColor`). A header cell keeps its light background when the page gives it a text colour that would be unreadable on the dark one ([#62](https://github.com/brewkits/hyper_render/issues/62)).

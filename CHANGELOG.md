@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.2
+
+- Requires `hyper_render_core: ^1.15.2`, which silences the `package:flutter/material.dart` deprecation reported by Flutter 3.50 analysis. No behaviour change from 1.15.1.
+
 ## 1.15.1
 
 Requires `hyper_render_core: ^1.15.1`. Finishes the follow-ups from 1.15.0.
