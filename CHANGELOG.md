@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.14.4
+
+- Requires `hyper_render_core: ^1.14.2`.
+- **`widgetBuilder` now sees more `<img>` nodes** ([#41](https://github.com/brewkits/hyper_render/issues/41)): images inside `display: flex` / `display: grid` items, and images with an SVG source. `HyperViewer` now calls your builder before the built-in `flutter_svg` builder, and falls back to it when yours returns `null`.
+  - **Behaviour change:** a builder that returns a widget for every `<img>` now also receives SVG sources. Return `null` for them, or call `buildSvgWidget(node)`, to keep the built-in SVG rendering.
+  - Table cells now receive `widgetBuilder` and `imageLoader`; `<details>` and float blocks now receive `imageLoader`.
+- **Text and links in flex/grid items** ([#43](https://github.com/brewkits/hyper_render/issues/43)): the text of an item lays out as one paragraph instead of one line per element, links call `onLinkTap`, headings and links are announced by screen readers, and an image inside a link stays in the link and is tappable. See `hyper_render_core` 1.14.2 for details and the one behaviour change.
+- New demo, **Flex & Grid Content**, in the example app.
+- Known gaps, tracked separately: `imageLoader` still doesn't reach images inside flex/grid items ([#45](https://github.com/brewkits/hyper_render/issues/45)), and screen readers announce flex/grid, table and `<details>` content twice ([#46](https://github.com/brewkits/hyper_render/issues/46)).
+- Thanks to [@yelmuratoff](https://github.com/yelmuratoff) for the reports and fixes (#41, #42, #43, #44).
+
 ## 1.14.3
 
 - Silence the `package:flutter/material.dart` deprecation (Flutter 3.47+) with `ignore_for_file: deprecated_member_use` in the four files that import it. The minimum SDK is unchanged; `material_ui` does not exist on older Flutter. This restores the full static-analysis score on pub.dev when analysed with Flutter 3.50.

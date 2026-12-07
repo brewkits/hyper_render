@@ -1,5 +1,17 @@
 # Changelog — hyper_render_core
 
+## 1.14.2
+
+- **`widgetBuilder` for flex/grid items:** `<img>` and other atomic nodes inside a `display: flex` or `display: grid` item now go through `widgetBuilder` before the default widget, as on the top-level path. Table cells now receive the caller's `widgetBuilder` and `imageLoader`, and `<details>`/`<summary>` and float blocks now receive its `imageLoader` ([#41](https://github.com/brewkits/hyper_render/issues/41)).
+- **Text in flex/grid items** ([#43](https://github.com/brewkits/hyper_render/issues/43)):
+  - Consecutive text, inline and `<br>` children of an item are laid out as one paragraph. Whitespace collapses across element boundaries unless `white-space` starts with `pre`.
+  - Each `<a href>` calls `onLinkTap`, which is now passed to the flex and grid builders, and is exposed to screen readers as a link.
+  - An `h1`–`h6` inside an item is marked as a heading.
+  - An `<img>` or other replaced element inside an inline element becomes a `WidgetSpan`. Inside an `<a href>` it is tappable and announced as a link.
+- **Behaviour change:** an inline element with `position: relative` inside a block flex/grid item is no longer shifted, because it is now part of the paragraph. Direct flex and grid items keep their offset.
+- Known gaps: `imageLoader` doesn't reach images inside flex/grid items ([#45](https://github.com/brewkits/hyper_render/issues/45)), and screen readers announce this content twice ([#46](https://github.com/brewkits/hyper_render/issues/46)).
+- Thanks to [@yelmuratoff](https://github.com/yelmuratoff).
+
 ## 1.14.1
 
 - Give `main`, `article`, `section`, `header`, `footer` and `aside` block defaults during CSS resolution, preserving their box layout without explicit `display:block`.
