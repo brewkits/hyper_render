@@ -181,6 +181,9 @@ class HyperTable extends StatefulWidget {
   final TableNode tableNode;
   final TextStyle? baseStyle;
   final void Function(String url)? onLinkTap;
+
+  /// Grid colour used when the table's CSS sets no border colour on its
+  /// cells, rows or the table itself.
   final Color borderColor;
   final double borderWidth;
   final EdgeInsets cellPadding;
@@ -271,7 +274,6 @@ class _HyperTableState extends State<HyperTable> {
                   : HyperVerticalAlign.top;
           final cellContent = Container(
             padding: widget.cellPadding,
-            color: cellBg,
             child: _buildCellContent(cell.cellNode),
           );
           children.add(_TableCellSlot(
@@ -280,6 +282,7 @@ class _HyperTableState extends State<HyperTable> {
             colspan: cell.colspan,
             rowspan: cell.rowspan,
             verticalAlign: effectiveVAlign,
+            background: cellBg,
             child: cell.cellNode.isHeader
                 ? Semantics(header: true, child: cellContent)
                 : cellContent,
@@ -298,7 +301,7 @@ class _HyperTableState extends State<HyperTable> {
     final tableWidget = _HyperTableWidget(
       columnCount: grid.columnCount,
       rowCount: grid.rowCount,
-      borderColor: widget.borderColor,
+      borderColor: _cssBorderColor(grid) ?? widget.borderColor,
       borderWidth: widget.borderWidth,
       borderCollapse: borderCollapse,
       borderSpacing: borderSpacing,
@@ -319,6 +322,38 @@ class _HyperTableState extends State<HyperTable> {
       label: 'Table, ${grid.rowCount} rows, ${grid.columnCount} columns',
       child: depthWrapped,
     );
+  }
+
+  /// The grid colour the table's CSS sets, or null when it sets none.
+  ///
+  /// The grid has one colour, so it comes from the first visible border with
+  /// an authored colour. As in CSS collapsing-border conflict resolution
+  /// (CSS 2.1 §17.6.2.1), a cell's border wins over its row's, and a row's
+  /// over the table's.
+  Color? _cssBorderColor(_TableGrid grid) {
+    final cells = [
+      for (final row in grid.cells)
+        for (final cell in row)
+          if (cell != null && cell.isPrimary) cell,
+    ];
+    final styles = [
+      for (final cell in cells) cell.cellNode.style,
+      for (final cell in cells) cell.rowNode.style,
+      widget.tableNode.style,
+    ];
+    for (final style in styles) {
+      final color = style.borderColor;
+      if (color == null ||
+          style.borderWidth == EdgeInsets.zero ||
+          (style.borderStyle == HyperBorderStyle.none &&
+              style.isExplicitlySet('border-style'))) {
+        continue;
+      }
+      // The user-agent defaults also carry a border colour; only a colour
+      // from the page's CSS replaces the widget's grid colour.
+      if (style.isExplicitlySet('border-color')) return color;
+    }
+    return null;
   }
 
   Widget _buildCellContent(TableCellNode cellNode) {
@@ -623,17 +658,23 @@ class _TableCellParentData extends ContainerBoxParentData<RenderBox> {
   /// which is the CSS table-cell initial value (not `baseline`, which applies
   /// to inline contexts).
   HyperVerticalAlign verticalAlign = HyperVerticalAlign.top;
+
+  /// CSS `background-color` of the cell (or of its row). [_RenderHyperTable]
+  /// paints it over the cell's whole slot, as a browser fills the cell box,
+  /// rather than only behind the laid-out content.
+  Color? background;
 }
 
-/// [ParentDataWidget] that injects row/col/colspan/rowspan/verticalAlign into
-/// each cell's [_TableCellParentData] so [_RenderHyperTable] can read it
-/// during layout.
+/// [ParentDataWidget] that injects row/col/colspan/rowspan/verticalAlign and
+/// the background into each cell's [_TableCellParentData] so
+/// [_RenderHyperTable] can read it during layout and paint.
 class _TableCellSlot extends ParentDataWidget<_TableCellParentData> {
   final int row;
   final int col;
   final int colspan;
   final int rowspan;
   final HyperVerticalAlign verticalAlign;
+  final Color? background;
 
   const _TableCellSlot({
     required this.row,
@@ -641,6 +682,7 @@ class _TableCellSlot extends ParentDataWidget<_TableCellParentData> {
     required this.colspan,
     required this.rowspan,
     this.verticalAlign = HyperVerticalAlign.top,
+    this.background,
     required super.child,
   });
 
@@ -672,6 +714,13 @@ class _TableCellSlot extends ParentDataWidget<_TableCellParentData> {
       final parent = renderObject.parent;
       if (parent is RenderObject) {
         parent.markNeedsLayout();
+      }
+    }
+    if (pd.background != background) {
+      pd.background = background;
+      final parent = renderObject.parent;
+      if (parent is RenderObject) {
+        parent.markNeedsPaint();
       }
     }
   }
@@ -755,8 +804,7 @@ class _HyperTableWidget extends MultiChildRenderObjectWidget {
 ///   2. For rowspan = 1 cells: contribute height to that row.
 ///   3. For rowspan > 1 cells: if their height overflows the spanned rows,
 ///      distribute the excess equally across those rows.
-///   4. Re-layout rowspan > 1 cells with tight height so they visually fill
-///      their allocated space (cell background covers the full span).
+///   4. Re-layout rowspan > 1 cells with tight height so they fill the span.
 ///
 /// **Borders** are painted as filled rectangles after children.
 class _RenderHyperTable extends RenderBox
@@ -788,6 +836,10 @@ class _RenderHyperTable extends RenderBox
 
   List<double>? _colWidths;
   List<double>? _rowHeights;
+
+  // Left edge of each column and top edge of each row, from [_positionCells].
+  List<double>? _colLefts;
+  List<double>? _rowTops;
 
   // ── child snapshot (rebuilt once per performLayout pass) ──────────────────
   // Eliminates 5 separate linked-list traversals per layout (O(N²) → O(N)).
@@ -1153,8 +1205,7 @@ class _RenderHyperTable extends RenderBox
       }
     }, children);
 
-    // — Pass 3: re-layout rowspan>1 cells with tight height so their
-    //           background fills the full visual span ————————————————————————
+    // — Pass 3: re-layout rowspan>1 cells with tight height to fill the span —
     _forEach((child, pd) {
       if (pd.rowspan > 1) {
         final endRow = math.min(pd.row + pd.rowspan, _rowCount);
@@ -1210,6 +1261,8 @@ class _RenderHyperTable extends RenderBox
     for (int r = 0; r < _rowCount; r++) {
       rowY[r + 1] = rowY[r] + rowHeights[r] + _cellGap;
     }
+    _colLefts = colX;
+    _rowTops = rowY;
 
     _forEach((child, pd) {
       // Compute the total height available to this cell (spanned rows + inner
@@ -1242,12 +1295,38 @@ class _RenderHyperTable extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    // Paint cell contents first.
+    // Paint cell backgrounds, then cell contents.
+    _paintCellBackgrounds(context.canvas, offset);
     defaultPaint(context, offset);
 
     // Paint grid borders on top so they are always visible.
     if (_colWidths == null || _rowHeights == null) return;
     _paintBorders(context.canvas, offset);
+  }
+
+  /// Fills each cell's slot with its CSS background. A browser paints a cell's
+  /// background over the whole cell box (CSS 2.1 §17.5.1), so the fill covers
+  /// the column width and the row height, not only the cell's content.
+  void _paintCellBackgrounds(Canvas canvas, Offset offset) {
+    final colX = _colLefts;
+    final rowY = _rowTops;
+    if (colX == null || rowY == null) return;
+
+    _walkChildren((child, pd) {
+      final background = pd.background;
+      if (background == null) return;
+      final endCol = math.min(pd.col + pd.colspan, _columnCount);
+      final endRow = math.min(pd.row + pd.rowspan, _rowCount);
+      canvas.drawRect(
+        Rect.fromLTRB(
+          colX[pd.col],
+          rowY[pd.row],
+          colX[endCol] - _cellGap,
+          rowY[endRow] - _cellGap,
+        ).shift(offset),
+        Paint()..color = background,
+      );
+    });
   }
 
   void _paintBorders(Canvas canvas, Offset offset) {
@@ -1257,9 +1336,8 @@ class _RenderHyperTable extends RenderBox
     }
 
     // ── collapse (default) — merged grid bars ────────────────────────────────
-    // Unchanged from the pre-border-spacing renderer: in collapse mode
-    // `_cellGap == _borderWidth`, so the layout size computed with `_cellGap`
-    // matches the `_borderWidth` arithmetic here exactly.
+    // In collapse mode `_cellGap == _borderWidth`, so the layout size computed
+    // with `_cellGap` matches the `_borderWidth` arithmetic here exactly.
     final paint = Paint()
       ..color = _borderColor
       ..style = PaintingStyle.fill;
@@ -1269,24 +1347,89 @@ class _RenderHyperTable extends RenderBox
     final totalH = _rowHeights!.fold(0.0, (s, v) => s + v) +
         _borderWidth * (_rowCount + 1);
 
+    // Top edge of each horizontal line and left edge of each vertical line.
+    final lineY = List<double>.filled(_rowCount + 1, offset.dy);
+    for (int r = 0; r < _rowCount; r++) {
+      lineY[r + 1] = lineY[r] + (_borderWidth + _rowHeights![r]);
+    }
+    final lineX = List<double>.filled(_columnCount + 1, offset.dx);
+    for (int c = 0; c < _columnCount; c++) {
+      lineX[c + 1] = lineX[c] + (_borderWidth + _colWidths![c]);
+    }
+
+    // In the collapsing border model (CSS 2.1 §17.6.2) borders sit on cell
+    // edges, so a cell that spans several rows or columns has no line inside
+    // it. For each line, collect the columns (or rows) a spanning cell covers.
+    final coveredCols = List<Set<int>?>.filled(_rowCount + 1, null);
+    final coveredRows = List<Set<int>?>.filled(_columnCount + 1, null);
+    _walkChildren((child, pd) {
+      final endRow = math.min(pd.row + pd.rowspan, _rowCount);
+      final endCol = math.min(pd.col + pd.colspan, _columnCount);
+      for (int r = pd.row + 1; r < endRow; r++) {
+        final covered = coveredCols[r] ??= <int>{};
+        for (int c = pd.col; c < endCol; c++) {
+          covered.add(c);
+        }
+      }
+      for (int c = pd.col + 1; c < endCol; c++) {
+        final covered = coveredRows[c] ??= <int>{};
+        for (int r = pd.row; r < endRow; r++) {
+          covered.add(r);
+        }
+      }
+    });
+
     // Horizontal lines (one per row boundary, plus top and bottom).
-    double y = offset.dy;
     for (int r = 0; r <= _rowCount; r++) {
-      canvas.drawRect(
-        Rect.fromLTWH(offset.dx, y, totalW, _borderWidth),
+      _paintGridLine(
+        canvas,
         paint,
+        starts: lineX,
+        end: offset.dx + totalW,
+        covered: coveredCols[r],
+        bar: (from, to) =>
+            Rect.fromLTRB(from, lineY[r], to, lineY[r] + _borderWidth),
       );
-      if (r < _rowCount) y += _borderWidth + _rowHeights![r];
     }
 
     // Vertical lines (one per column boundary, plus left and right).
-    double x = offset.dx;
     for (int c = 0; c <= _columnCount; c++) {
-      canvas.drawRect(
-        Rect.fromLTWH(x, offset.dy, _borderWidth, totalH),
+      _paintGridLine(
+        canvas,
         paint,
+        starts: lineY,
+        end: offset.dy + totalH,
+        covered: coveredRows[c],
+        bar: (from, to) =>
+            Rect.fromLTRB(lineX[c], from, lineX[c] + _borderWidth, to),
       );
-      if (c < _columnCount) x += _borderWidth + _colWidths![c];
+    }
+  }
+
+  /// Paints one collapsed grid line across the `starts.length - 1` cells it
+  /// borders, leaving a gap at each cell index in [covered]. [starts] holds the
+  /// leading edge of every crossing line, [end] is where this line ends, and
+  /// [bar] builds the rectangle for a run from `from` to `to`.
+  void _paintGridLine(
+    Canvas canvas,
+    Paint paint, {
+    required List<double> starts,
+    required double end,
+    required Set<int>? covered,
+    required Rect Function(double from, double to) bar,
+  }) {
+    final count = starts.length - 1;
+    int i = 0;
+    while (i < count) {
+      final first = i;
+      while (i < count && !(covered?.contains(i) ?? false)) {
+        i++;
+      }
+      if (i > first) {
+        final to = i == count ? end : starts[i] + _borderWidth;
+        canvas.drawRect(bar(starts[first], to), paint);
+      }
+      i++;
     }
   }
 

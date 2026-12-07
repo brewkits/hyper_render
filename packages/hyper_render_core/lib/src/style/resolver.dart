@@ -1956,7 +1956,7 @@ class StyleResolver {
         final border = _parseBorderShorthand(value);
         if (border != null) {
           style.borderWidth = style.borderWidth.copyWith(left: border.$1);
-          if (border.$1 > 0) style.borderColor = border.$2;
+          if (border.$1 > 0) _applyBorderSideColor(style, border.$2);
           if (border.$3 != null) style.borderStyle = border.$3!;
           style.markExplicitlySet('border');
         }
@@ -1966,7 +1966,8 @@ class StyleResolver {
         final border = _parseBorderShorthand(value);
         if (border != null) {
           style.borderWidth = EdgeInsets.all(border.$1);
-          style.borderColor = border.$2;
+          style.borderColor = border.$2 ?? const Color(0xFF000000);
+          if (border.$2 != null) style.markExplicitlySet('border-color');
           if (border.$3 != null) style.borderStyle = border.$3!;
           style.markExplicitlySet('border');
         }
@@ -2538,7 +2539,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(top: w);
-          if (w > 0) style.borderColor = c;
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderTopStyle = s;
           style.markExplicitlySet('border-top');
         }
@@ -2549,7 +2550,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(right: w);
-          if (w > 0) style.borderColor = c;
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderRightStyle = s;
           style.markExplicitlySet('border-right');
         }
@@ -2560,7 +2561,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(bottom: w);
-          if (w > 0) style.borderColor = c;
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderBottomStyle = s;
           style.markExplicitlySet('border-bottom');
         }
@@ -2966,10 +2967,10 @@ class StyleResolver {
   }
 
   /// Parse border shorthand (e.g., "1px solid red")
-  (double, Color, HyperBorderStyle?)? _parseBorderShorthand(String value) {
-    final parts = value.trim().split(_Re.whitespace);
+  (double, Color?, HyperBorderStyle?)? _parseBorderShorthand(String value) {
+    final parts = _splitOutsideParens(value);
     double width = 1.0;
-    Color color = const Color(0xFF000000);
+    Color? color;
     HyperBorderStyle? borderStyle;
 
     for (final part in parts) {
@@ -2990,6 +2991,17 @@ class StyleResolver {
     }
     if (borderStyle == HyperBorderStyle.none) width = 0;
     return (width, color, borderStyle);
+  }
+
+  void _applyBorderSideColor(ComputedStyle style, Color? color) {
+    if (color == null) {
+      if (!style.isExplicitlySet('border-color')) {
+        style.borderColor = const Color(0xFF000000);
+      }
+      return;
+    }
+    style.borderColor = color;
+    style.markExplicitlySet('border-color');
   }
 
   /// Parse CSS float value
