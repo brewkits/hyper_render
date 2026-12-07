@@ -1,5 +1,16 @@
 # Changelog — hyper_render_core
 
+## 1.15.0
+
+- **Text decorations propagate** to the text inside an element, through inline and block descendants, flex/grid items and table cells; floats, inline-blocks and absolutely/fixed positioned elements stop them. Links are now underlined by default ([#58](https://github.com/brewkits/hyper_render/issues/58)).
+- **Block borders:** `<hr>` and borders without a left side are painted. `border-style: hidden` is read as `none`, and a side reset to `none`/`0` keeps the border colour ([#52](https://github.com/brewkits/hyper_render/issues/52)).
+- **Tables:** the grid colour comes from CSS (`HyperTable.borderColor` is now the fallback), collapsed lines skip spanned cells, and cell backgrounds fill the cell. Border shorthands accept colours written with spaces, such as `rgb(51, 85, 170)` ([#54](https://github.com/brewkits/hyper_render/issues/54)).
+- **Wrapping flex:** `min-width: auto` resolves to the item's min-content width and free space is shared as in CSS Flexbox §9.7. Negative or non-finite `flex-grow`/`flex-shrink` are ignored. `widgetBuilder` widgets are not measured for min-content, so ones using `LayoutBuilder` keep working ([#56](https://github.com/brewkits/hyper_render/issues/56)).
+- **Spacing:** the space before an inline element survives a wrapped text run, and doubled collapsible spaces across elements now collapse. Link semantics are built from the laid-out lines ([#50](https://github.com/brewkits/hyper_render/issues/50)).
+- **`HyperImage.imageLoader`:** new parameter; images in flex/grid items use the viewer's `imageLoader` ([#45](https://github.com/brewkits/hyper_render/issues/45)).
+- **Semantics:** the document label skips content that child widgets announce themselves; flex/grid images carry their `alt` ([#46](https://github.com/brewkits/hyper_render/issues/46)). A block replaced by a `widgetBuilder` widget without semantics is no longer announced.
+- Thanks to [@yelmuratoff](https://github.com/yelmuratoff).
+
 ## 1.14.2
 
 - **`widgetBuilder` for flex/grid items:** `<img>` and other atomic nodes inside a `display: flex` or `display: grid` item now go through `widgetBuilder` before the default widget, as on the top-level path. Table cells now receive the caller's `widgetBuilder` and `imageLoader`, and `<details>`/`<summary>` and float blocks now receive its `imageLoader` ([#41](https://github.com/brewkits/hyper_render/issues/41)).

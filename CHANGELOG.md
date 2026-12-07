@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.15.0
+
+Requires `hyper_render_core: ^1.15.0`. Several fixes bring rendering closer to browsers, so **content can look different after upgrading**.
+
+### Visible changes
+- **Links are underlined**, as the built-in `a[href]` style already said, and `<u>`, `<s>`, `<del>` and `text-decoration` now draw their lines ([#58](https://github.com/brewkits/hyper_render/issues/58)). To keep links without a line: `customCss: 'a { text-decoration: none }'` (add `!important` if the document's own `<style>` underlines links).
+- **`<hr>` and top/right/bottom borders are painted** on blocks ([#52](https://github.com/brewkits/hyper_render/issues/52)).
+- **Tables** take their grid colour from CSS, draw no lines inside merged cells, and fill the whole cell with its background ([#54](https://github.com/brewkits/hyper_render/issues/54)).
+- **Wrapping flex items** are at least as wide as their longest word (`min-width: auto`), so they may wrap onto more lines than before ([#56](https://github.com/brewkits/hyper_render/issues/56)).
+
+### Fixed
+- The space before an inline element is no longer lost after a text run that wraps ([#50](https://github.com/brewkits/hyper_render/issues/50)).
+- `imageLoader` now applies to images inside flex and grid items ([#45](https://github.com/brewkits/hyper_render/issues/45)).
+- Screen readers no longer announce flex/grid, table and `<details>` content twice ([#46](https://github.com/brewkits/hyper_render/issues/46)).
+
+### Known limits
+- In a dark theme the default `<hr>` and table header background are still light.
+- A bottom border on a block with `margin-bottom` is drawn after the margin.
+
+Thanks to [@yelmuratoff](https://github.com/yelmuratoff) for the reports and fixes.
+
 ## 1.14.4
 
 - Requires `hyper_render_core: ^1.14.2`.
