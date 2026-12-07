@@ -225,6 +225,8 @@ class _TextPainterKey {
   final FontWeight? fontWeight;
   final FontStyle? fontStyle;
   final Color? color;
+  final TextDecoration? decoration;
+  final Color? decorationColor;
   final String? fontFamily;
   final double? lineHeight;
   final double? letterSpacing;
@@ -245,6 +247,8 @@ class _TextPainterKey {
     required this.fontWeight,
     required this.fontStyle,
     required this.color,
+    required this.decoration,
+    required this.decorationColor,
     required this.fontFamily,
     required this.lineHeight,
     required this.letterSpacing,
@@ -262,6 +266,8 @@ class _TextPainterKey {
         other.fontWeight == fontWeight &&
         other.fontStyle == fontStyle &&
         other.color == color &&
+        other.decoration == decoration &&
+        other.decorationColor == decorationColor &&
         other.fontFamily == fontFamily &&
         other.lineHeight == lineHeight &&
         other.letterSpacing == letterSpacing &&
@@ -277,6 +283,8 @@ class _TextPainterKey {
         fontWeight,
         fontStyle,
         color,
+        decoration,
+        decorationColor,
         fontFamily,
         lineHeight,
         letterSpacing,

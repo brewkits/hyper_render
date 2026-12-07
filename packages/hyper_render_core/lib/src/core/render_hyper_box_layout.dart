@@ -718,6 +718,8 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
       fontWeight: style.fontWeight,
       fontStyle: style.fontStyle,
       color: style.color,
+      decoration: style.textDecoration,
+      decorationColor: style.textDecorationColor,
       fontFamily: style.fontFamily,
       lineHeight: style.lineHeight,
       letterSpacing: style.letterSpacing,

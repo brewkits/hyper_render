@@ -899,6 +899,7 @@ class StyleResolver {
     // 4. Inherit from parent
     _applyInheritance(style, parentStyle);
     _applyReadabilityGuard(style);
+    if (node is TextNode) _applyPropagatedDecorations(style, node);
 
     // Store computed style on node
     node.style = style;
@@ -3622,6 +3623,49 @@ class StyleResolver {
       inherited.addAll(style.customProperties); // child overrides parent
       style.customProperties = inherited;
     }
+  }
+
+  /// Gives a text node the text decorations of the elements around it.
+  ///
+  /// `text-decoration` does not inherit, but CSS propagates it: an element's
+  /// underline or line-through is drawn across all the text inside it, in
+  /// that element's `text-decoration-color` (its `color` by default), and a
+  /// descendant cannot remove it with `text-decoration: none`. Floats,
+  /// absolutely positioned elements and inline-blocks do not get the
+  /// decorations of the elements around them (CSS Text Decoration 3, §2).
+  /// The renderers draw text with the text node's own style, so the
+  /// decoration has to be set there.
+  void _applyPropagatedDecorations(ComputedStyle style, TextNode node) {
+    final propagated = <TextDecoration>[];
+    Color? color;
+    for (UDTNode? box = node.parent; box != null; box = box.parent) {
+      final decoration = box.style.textDecoration;
+      if (decoration != null && decoration != TextDecoration.none) {
+        propagated.add(decoration);
+        color ??= box.style.textDecorationColor ?? box.style.color;
+      }
+      if (_stopsDecorationPropagation(box)) break;
+    }
+    if (propagated.isEmpty) return;
+    final own = style.textDecoration;
+    style.textDecoration =
+        TextDecoration.combine([if (own != null) own, ...propagated]);
+    style.textDecorationColor ??= color;
+  }
+
+  /// Whether [box] keeps the decorations of its ancestors away from its
+  /// content: it is out of flow or an inline-block. A flex or grid item is
+  /// blockified and does not float (CSS Flexbox 1 §3, CSS Grid 1 §5.1), so
+  /// neither `display: inline-block` nor `float` stops the decorations.
+  bool _stopsDecorationPropagation(UDTNode box) {
+    final style = box.style;
+    if (style.position == 'absolute' || style.position == 'fixed') return true;
+    final container = box.parent?.style.display;
+    if (container == DisplayType.flex || container == DisplayType.grid) {
+      return false;
+    }
+    return style.float != HyperFloat.none ||
+        style.display == DisplayType.inlineBlock;
   }
 
   // ============================================
