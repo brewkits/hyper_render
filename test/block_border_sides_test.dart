@@ -9,6 +9,8 @@ import 'support/geometry_probe.dart';
 /// The built-in `hr` border color, #DDDDDD.
 bool _isRuleGrey(int r, int g, int b) => r == 0xDD && g == 0xDD && b == 0xDD;
 
+bool _isBlack(int r, int g, int b) => r == 0 && g == 0 && b == 0;
+
 void main() {
   group('<hr>', () {
     testWidgets('the default rule paints a 1px line', (tester) async {
@@ -160,6 +162,61 @@ void main() {
       expect(red, isNotNull);
       expect(red!.top, 20);
       expect(red.height, 2);
+    });
+
+    testWidgets('border-left:none keeps the border-top color', (tester) async {
+      await pumpHtml(
+        tester,
+        '<p>A</p><div style="border-top:2px solid $probeRed;border-left:none">'
+        'AAA</div>',
+      );
+      final pixels = await capture(tester);
+      expect(pixels.extent(_isBlack), isNull);
+      final red = pixels.extent(isRed);
+      expect(red, isNotNull);
+      expect(red!.top, 48);
+      expect(red.height, 2);
+      expect(red.right, 399);
+    });
+
+    testWidgets('border-left:0 keeps the border color', (tester) async {
+      await pumpHtml(
+        tester,
+        '<p>A</p><div style="border:2px solid $probeRed;border-left:0">AAA'
+        '</div>',
+      );
+      final pixels = await capture(tester);
+      expect(pixels.extent(_isBlack), isNull);
+      final red = pixels.extent(isRed);
+      expect(red, isNotNull);
+      expect(red!.top, 48);
+      expect(red.right, 399);
+    });
+
+    testWidgets('border-bottom:none keeps the border-top color',
+        (tester) async {
+      await pumpHtml(
+        tester,
+        '<p>A</p><div style="border-top:2px solid $probeRed;'
+        'border-bottom:none">AAA</div>',
+      );
+      final pixels = await capture(tester);
+      expect(pixels.extent(_isBlack), isNull);
+      final red = pixels.extent(isRed);
+      expect(red, isNotNull);
+      expect(red!.top, 48);
+      expect(red.height, 2);
+      expect(red.right, 399);
+    });
+
+    testWidgets('a hidden border-top paints nothing', (tester) async {
+      await pumpHtml(
+        tester,
+        '<p>A</p><div style="border-top:2px hidden $probeRed">AAA</div>',
+      );
+      final pixels = await capture(tester);
+      expect(pixels.extent(isRed), isNull);
+      expect(pixels.extent(_isBlack), isNull);
     });
   });
 }
