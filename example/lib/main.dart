@@ -19,6 +19,7 @@ import 'css_mastery_demo.dart';
 import 'epub_demo.dart';
 import 'essence_tour_demo.dart';
 import 'flexbox_demo.dart';
+import 'flex_grid_content_demo.dart';
 import 'demo_colors.dart';
 import 'performance_deep_dive_demo.dart';
 import 'animation_demo.dart';
@@ -231,6 +232,16 @@ class DemoHomePage extends StatelessWidget {
             color: DemoColors.secondary,
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const FlexboxDemo())),
+          ),
+          _buildDemoCard(
+            context,
+            icon: Icons.dashboard_customize,
+            title: 'Flex & Grid Content',
+            subtitle:
+                'Tappable links, linked images and widgetBuilder inside flex/grid items',
+            color: DemoColors.secondary,
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const FlexGridContentDemo())),
           ),
           _buildDemoCard(
             context,
