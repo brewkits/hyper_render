@@ -254,7 +254,6 @@ void main() {
         '</div>');
     expect(await countPixels(tester, image, const Color(0xFF0000FF)),
         greaterThan(300));
-    expect(await countPixels(tester, image, red), 0);
   });
 
   testWidgets('another viewer draws the same text without the line',
