@@ -675,6 +675,7 @@ class StyleResolver {
   /// When true, the built-in element colors that were picked for a light
   /// surface — links, `<code>`, `<mark>`, `<h6>` — use dark-surface variants
   /// that keep at least 4.5:1 contrast on a typical dark page (`#121212`).
+  /// The `<hr>` rule and the `<th>` / `<thead>` background are dimmed too.
   ///
   /// Set it when the text sits on a dark surface. `HyperViewer` does so
   /// whenever its effective default text color is light (a dark [Theme], or a
@@ -693,6 +694,10 @@ class StyleResolver {
   static const Color _darkMark = Color(0xFFFDE68A);
   static const Color _darkMarkBg = Color(0xFF5C4A00);
 
+  /// Rule and table grid colour on a dark surface.
+  static const Color darkRuleColor = Color(0xFF3F3F46);
+  static const Color _darkHeaderCellBg = Color(0xFF2A2A2E);
+
   /// Replaces a UA style's light-surface colors with their dark variants.
   void _applyDarkSurfaceColors(ComputedStyle style, String tagName) {
     switch (tagName) {
@@ -706,6 +711,17 @@ class StyleResolver {
       case 'mark':
         style.color = _darkMark;
         style.backgroundColor = _darkMarkBg;
+      // These two change no text color, so don't mark `color` as set.
+      case 'hr':
+        style.borderColor = darkRuleColor;
+        return;
+      case 'table':
+        style.borderColor = darkRuleColor;
+        return;
+      case 'th':
+      case 'thead':
+        style.backgroundColor = _darkHeaderCellBg;
+        return;
       default:
         return;
     }
@@ -722,6 +738,13 @@ class StyleResolver {
   }
 
   void _applyReadabilityGuard(ComputedStyle style) {
+    // A page may set only a dark text color on a header cell. Keep its light
+    // background then, rather than putting that text on the dark variant.
+    if (style.backgroundColor == _darkHeaderCellBg &&
+        style.isExplicitlySet('color') &&
+        _contrastRatio(style.color, _darkHeaderCellBg) < 3.0) {
+      style.backgroundColor = const Color(0xFFF5F5F5);
+    }
     if (!ensureReadableOnOwnBackground || style.isExplicitlySet('color')) {
       return;
     }
@@ -2446,6 +2469,21 @@ class StyleResolver {
         }
         break;
 
+      case 'text-decoration-style':
+        final lineStyle = switch (value.trim().toLowerCase()) {
+          'solid' => TextDecorationStyle.solid,
+          'double' => TextDecorationStyle.double,
+          'dotted' => TextDecorationStyle.dotted,
+          'dashed' => TextDecorationStyle.dashed,
+          'wavy' => TextDecorationStyle.wavy,
+          _ => null,
+        };
+        if (lineStyle != null) {
+          style.textDecorationStyle = lineStyle;
+          style.markExplicitlySet('text-decoration-style');
+        }
+        break;
+
       case 'text-decoration-color':
         final c = _parseColor(value);
         if (c != null) {
@@ -3638,9 +3676,12 @@ class StyleResolver {
   void _applyPropagatedDecorations(ComputedStyle style, TextNode node) {
     final propagated = <TextDecoration>[];
     Color? color;
+    TextDecorationStyle? lineStyle;
     for (UDTNode? box = node.parent; box != null; box = box.parent) {
       final decoration = box.style.textDecoration;
       if (decoration != null && decoration != TextDecoration.none) {
+        // The nearest decorated element sets the color and the line style.
+        if (propagated.isEmpty) lineStyle = box.style.textDecorationStyle;
         propagated.add(decoration);
         color ??= box.style.textDecorationColor ?? box.style.color;
       }
@@ -3651,6 +3692,7 @@ class StyleResolver {
     style.textDecoration =
         TextDecoration.combine([if (own != null) own, ...propagated]);
     style.textDecorationColor ??= color;
+    style.textDecorationStyle ??= lineStyle;
   }
 
   /// Whether [box] keeps the decorations of its ancestors away from its

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.1
+
+Requires `hyper_render_core: ^1.15.1`. Finishes the follow-ups from 1.15.0.
+
+- **Dark theme:** `<hr>`, table header cells and the table grid use dimmed colours; page CSS still wins ([#62](https://github.com/brewkits/hyper_render/issues/62)).
+- **Visible change:** a block's background and border now end at the box, leaving `margin-bottom` empty, as in browsers. This includes `blockquote` ([#63](https://github.com/brewkits/hyper_render/issues/63)).
+- **`text-decoration-style`** is now applied: solid, double, dotted, dashed, wavy ([#64](https://github.com/brewkits/hyper_render/issues/64)).
+
 ## 1.15.0
 
 Requires `hyper_render_core: ^1.15.0`. Several fixes bring rendering closer to browsers, so **content can look different after upgrading**.

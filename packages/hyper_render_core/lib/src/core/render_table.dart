@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../style/resolver.dart';
 import '../model/computed_style.dart';
 import '../model/node.dart';
 
@@ -301,7 +302,7 @@ class _HyperTableState extends State<HyperTable> {
     final tableWidget = _HyperTableWidget(
       columnCount: grid.columnCount,
       rowCount: grid.rowCount,
-      borderColor: _cssBorderColor(grid) ?? widget.borderColor,
+      borderColor: _cssBorderColor(grid) ?? _defaultGridColor(),
       borderWidth: widget.borderWidth,
       borderCollapse: borderCollapse,
       borderSpacing: borderSpacing,
@@ -322,6 +323,16 @@ class _HyperTableState extends State<HyperTable> {
       label: 'Table, ${grid.rowCount} rows, ${grid.columnCount} columns',
       child: depthWrapped,
     );
+  }
+
+  /// The grid colour without one from CSS: [HyperTable.borderColor], dimmed on
+  /// a dark surface when the caller left it at its default.
+  Color _defaultGridColor() {
+    final dark =
+        widget.tableNode.style.borderColor == StyleResolver.darkRuleColor;
+    return dark && widget.borderColor == const Color(0xFFE0E0E0)
+        ? StyleResolver.darkRuleColor
+        : widget.borderColor;
   }
 
   /// The grid colour the table's CSS sets, or null when it sets none.

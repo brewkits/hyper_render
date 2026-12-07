@@ -720,6 +720,7 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
       color: style.color,
       decoration: style.textDecoration,
       decorationColor: style.textDecorationColor,
+      decorationStyle: style.textDecorationStyle,
       fontFamily: style.fontFamily,
       lineHeight: style.lineHeight,
       letterSpacing: style.letterSpacing,
@@ -1260,7 +1261,9 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
             final widths = style.borderWidth;
             _blockDecorations.add(_BlockDecoration(
               node: fragment.sourceNode,
-              rect: Rect.fromLTRB(blockLeftX, startY, blockRightX, currentY),
+              // The box ends before the bottom margin, which stays empty.
+              rect: Rect.fromLTRB(blockLeftX, startY, blockRightX,
+                  currentY - fragment.marginBottom),
               backgroundColor: style.backgroundColor,
               backgroundGradient: style.backgroundGradient,
               borderLeftColor: style.borderColor,
