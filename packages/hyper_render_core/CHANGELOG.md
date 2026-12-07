@@ -1,5 +1,11 @@
 # Changelog — hyper_render_core
 
+## 1.15.1
+
+- **Dark surface:** dimmed `<hr>`, `<th>`/`<thead>` background and table grid (new `StyleResolver.darkRuleColor`). A header cell keeps its light background when the page gives it a text colour that would be unreadable on the dark one ([#62](https://github.com/brewkits/hyper_render/issues/62)).
+- **Block decoration** ends before `margin-bottom` ([#63](https://github.com/brewkits/hyper_render/issues/63)).
+- **`text-decoration-style`:** new `ComputedStyle.textDecorationStyle`, propagated with the decoration ([#64](https://github.com/brewkits/hyper_render/issues/64)).
+
 ## 1.15.0
 
 - **Text decorations propagate** to the text inside an element, through inline and block descendants, flex/grid items and table cells; floats, inline-blocks and absolutely/fixed positioned elements stop them. Links are now underlined by default ([#58](https://github.com/brewkits/hyper_render/issues/58)).

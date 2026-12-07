@@ -693,7 +693,9 @@ class StyleResolver {
   static const Color _darkCodeBg = Color(0xFF262C36);
   static const Color _darkMark = Color(0xFFFDE68A);
   static const Color _darkMarkBg = Color(0xFF5C4A00);
-  static const Color _darkRule = Color(0xFF3F3F46);
+
+  /// Rule and table grid colour on a dark surface.
+  static const Color darkRuleColor = Color(0xFF3F3F46);
   static const Color _darkHeaderCellBg = Color(0xFF2A2A2E);
 
   /// Replaces a UA style's light-surface colors with their dark variants.
@@ -711,7 +713,10 @@ class StyleResolver {
         style.backgroundColor = _darkMarkBg;
       // These two change no text color, so don't mark `color` as set.
       case 'hr':
-        style.borderColor = _darkRule;
+        style.borderColor = darkRuleColor;
+        return;
+      case 'table':
+        style.borderColor = darkRuleColor;
         return;
       case 'th':
       case 'thead':
@@ -733,6 +738,13 @@ class StyleResolver {
   }
 
   void _applyReadabilityGuard(ComputedStyle style) {
+    // A page may set only a dark text color on a header cell. Keep its light
+    // background then, rather than putting that text on the dark variant.
+    if (style.backgroundColor == _darkHeaderCellBg &&
+        style.isExplicitlySet('color') &&
+        _contrastRatio(style.color, _darkHeaderCellBg) < 3.0) {
+      style.backgroundColor = const Color(0xFFF5F5F5);
+    }
     if (!ensureReadableOnOwnBackground || style.isExplicitlySet('color')) {
       return;
     }

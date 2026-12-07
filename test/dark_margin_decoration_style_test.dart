@@ -74,6 +74,38 @@ void main() {
       }
     });
 
+    test('keeps a light header cell under a dark text color from the page', () {
+      final dark = _resolve(_table, dark: true, css: 'th { color: #222222 }');
+
+      expect(_first(dark, 'th').style.backgroundColor, const Color(0xFFF5F5F5));
+    });
+
+    testWidgets('dims the table grid unless CSS sets a colour', (tester) async {
+      Future<Color> grid(ThemeData theme, String css) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          themeAnimationDuration: Duration.zero,
+          home: Scaffold(
+            body: HyperViewer(
+              key: UniqueKey(),
+              html: '<table><tr><td>a</td></tr></table>',
+              customCss: css,
+              mode: HyperRenderMode.sync,
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        final table = tester.widget(find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_HyperTableWidget'));
+        return (table as dynamic).borderColor as Color;
+      }
+
+      expect(await grid(ThemeData.light(), ''), const Color(0xFFE0E0E0));
+      expect(await grid(ThemeData.dark(), ''), const Color(0xFF3F3F46));
+      expect(await grid(ThemeData.dark(), 'td { border-color: #ff0000 }'),
+          const Color(0xFFFF0000));
+    });
+
     test('page CSS still wins', () {
       final dark = _resolve(_table,
           dark: true,
