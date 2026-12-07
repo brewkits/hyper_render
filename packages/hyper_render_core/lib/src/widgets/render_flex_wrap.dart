@@ -212,10 +212,10 @@ class RenderFlexWrap extends RenderBox
   /// (CSS Flexbox §4.5): its min-content width capped by [max].
   ///
   /// `auto` stays 0 for a scroll container (`overflow` other than `visible`),
-  /// for an item with a `width`, whose box reports that width as its
-  /// min-content width, and for an item without a `flex-basis`, which is sized
-  /// from its max-content width and so never gets narrower than its
-  /// min-content width.
+  /// for an item with a px `width`, whose box reports that width as its
+  /// min-content width, for an item with a percentage `width`, and for an item
+  /// without a `flex-basis`, which is sized from its max-content width and so
+  /// never gets narrower than its min-content width.
   double _minOf(
       RenderBox child, ComputedStyle? s, double available, double max) {
     if (s == null) return 0;
@@ -269,14 +269,16 @@ class RenderFlexWrap extends RenderBox
       if (available.isFinite) {
         hypothetical = hypothetical.clamp(0.0, available);
       }
+      final grow = s?.flexGrow ?? 0.0;
+      final shrink = s?.flexShrink ?? 1.0;
       items.add(_Item(
         child: child,
         base: base,
         hypothetical: hypothetical.toDouble(),
         min: available.isFinite ? math.min(min, available) : min,
         max: max,
-        grow: s?.flexGrow ?? 0,
-        shrink: s?.flexShrink ?? 1,
+        grow: grow.isFinite && grow >= 0 ? grow : 0,
+        shrink: shrink.isFinite && shrink >= 0 ? shrink : 1,
         alignSelf: s?.alignSelf,
       ));
       child = pd.nextSibling;
@@ -326,6 +328,12 @@ class RenderFlexWrap extends RenderBox
     for (final i in line) {
       totalHypothetical += i.hypothetical;
     }
+    if ((inner - totalHypothetical).abs() <= _epsilon) {
+      for (final i in line) {
+        i.width = i.hypothetical;
+      }
+      return;
+    }
     final growing = totalHypothetical < inner;
     double factorOf(_Item i) => growing ? i.grow : i.shrink * i.base;
 
@@ -374,6 +382,13 @@ class RenderFlexWrap extends RenderBox
         } else {
           next.add(unfrozen[k]);
         }
+      }
+      if (next.length == unfrozen.length) {
+        for (final i in next) {
+          i.width = i.hypothetical;
+          i.frozen = true;
+        }
+        return;
       }
       unfrozen = next;
     }

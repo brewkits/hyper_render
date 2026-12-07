@@ -2095,9 +2095,9 @@ class StyleResolver {
         // Parse flex shorthand: flex-grow flex-shrink flex-basis
         final parts = value.trim().split(_Re.whitespace);
         if (parts.isNotEmpty) {
-          style.flexGrow = double.tryParse(parts[0]) ?? 0;
+          style.flexGrow = _parseFlexFactor(parts[0]) ?? 0;
           if (parts.length > 1) {
-            style.flexShrink = double.tryParse(parts[1]) ?? 1;
+            style.flexShrink = _parseFlexFactor(parts[1]) ?? 1;
           }
           if (parts.length > 2) {
             _applyFlexBasis(style, parts[2]);
@@ -2112,7 +2112,7 @@ class StyleResolver {
         break;
 
       case 'flex-grow':
-        final flexGrow = double.tryParse(value.trim());
+        final flexGrow = _parseFlexFactor(value);
         if (flexGrow != null) {
           style.flexGrow = flexGrow;
           style.markExplicitlySet('flex-grow');
@@ -2120,7 +2120,7 @@ class StyleResolver {
         break;
 
       case 'flex-shrink':
-        final flexShrink = double.tryParse(value.trim());
+        final flexShrink = _parseFlexFactor(value);
         if (flexShrink != null) {
           style.flexShrink = flexShrink;
           style.markExplicitlySet('flex-shrink');
@@ -3885,6 +3885,14 @@ class StyleResolver {
   static double? _tryParseFinite(String s) {
     final v = double.tryParse(s);
     if (v == null || !v.isFinite) return null;
+    return v;
+  }
+
+  /// A `flex-grow` or `flex-shrink` value. CSS Flexbox §7.2 makes a negative
+  /// one invalid.
+  static double? _parseFlexFactor(String s) {
+    final v = _tryParseFinite(s.trim());
+    if (v == null || v < 0) return null;
     return v;
   }
 

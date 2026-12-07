@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../core/animation_controller.dart';
@@ -563,7 +564,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       final height = node.intrinsicHeight ?? node.style.height;
 
       // Use HyperImage with context menu for copy/save/share
-      return HyperImage(
+      final image = HyperImage(
         src: src,
         width: width,
         height: height,
@@ -571,6 +572,11 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
         enableContextMenu: true,
         imageLoader: imageLoader,
       );
+      if (node.style.widthPercent == null &&
+          node.style.maxWidthPercent == null) {
+        return image;
+      }
+      return _CompressibleWidth(child: image);
     }
 
     if (node.tagName == 'video' || node.tagName == 'audio') {
@@ -1480,6 +1486,21 @@ class _SvgPlaceholderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SvgPlaceholderPainter old) => old.svgData != svgData;
+}
+
+/// Reports a min-content width of 0, as CSS Sizing 3 §5.2.1 gives a replaced
+/// element with a percentage `width` or `max-width`.
+class _CompressibleWidth extends SingleChildRenderObjectWidget {
+  const _CompressibleWidth({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCompressibleWidth();
+}
+
+class _RenderCompressibleWidth extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
 }
 
 /// Draws an image fetched by a [HyperImageLoader].
