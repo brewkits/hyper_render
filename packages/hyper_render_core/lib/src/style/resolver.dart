@@ -1956,7 +1956,7 @@ class StyleResolver {
         final border = _parseBorderShorthand(value);
         if (border != null) {
           style.borderWidth = style.borderWidth.copyWith(left: border.$1);
-          _applyBorderSideColor(style, border.$2);
+          if (border.$1 > 0) _applyBorderSideColor(style, border.$2);
           if (border.$3 != null) style.borderStyle = border.$3!;
           style.markExplicitlySet('border');
         }
@@ -2285,6 +2285,10 @@ class StyleResolver {
         final borderStyle = _parseBorderStyle(value);
         if (borderStyle != null) {
           style.borderStyle = borderStyle;
+          style.borderTopStyle = null;
+          style.borderRightStyle = null;
+          style.borderBottomStyle = null;
+          style.borderLeftStyle = null;
           style.markExplicitlySet('border-style');
         }
         break;
@@ -2535,7 +2539,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(top: w);
-          _applyBorderSideColor(style, c);
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderTopStyle = s;
           style.markExplicitlySet('border-top');
         }
@@ -2546,7 +2550,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(right: w);
-          _applyBorderSideColor(style, c);
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderRightStyle = s;
           style.markExplicitlySet('border-right');
         }
@@ -2557,7 +2561,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(bottom: w);
-          _applyBorderSideColor(style, c);
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderBottomStyle = s;
           style.markExplicitlySet('border-bottom');
         }
@@ -3394,6 +3398,7 @@ class StyleResolver {
   HyperBorderStyle? _parseBorderStyle(String value) {
     switch (value.toLowerCase().trim()) {
       case 'none':
+      case 'hidden':
         return HyperBorderStyle.none;
       case 'solid':
         return HyperBorderStyle.solid;

@@ -43,6 +43,26 @@ double _visibleWidth(String text) {
   return painter.width;
 }
 
+void _expectGapBefore(
+  List<Map<String, dynamic>> lines,
+  String word, {
+  required int glyphs,
+  required double glyph,
+}) {
+  final target = lines.singleWhere((f) => (f['text'] as String).trim() == word);
+  final before = lines[lines.indexOf(target) - 1];
+  final beforeText = before['text'] as String;
+  final targetText = target['text'] as String;
+  expect(target['lineIndex'], before['lineIndex'],
+      reason: '"$word" moved off the line of "$beforeText"');
+  final visibleEnd =
+      (before['offsetX'] as double) + beforeText.trimRight().length * glyph;
+  final visibleStart = (target['offsetX'] as double) +
+      (targetText.length - targetText.trimLeft().length) * glyph;
+  expect(visibleStart - visibleEnd, glyphs * glyph,
+      reason: 'gap between "$beforeText" and "$targetText"');
+}
+
 String _words(int count) => List.generate(
       count,
       (i) => const [
@@ -218,6 +238,89 @@ void main() {
     expect(x + _visibleWidth(f['text'] as String), closeTo(_boxWidth, 0.5));
     expect(f['text'], 'short line');
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+        'a wrapped text run keeps the space before a link on its last line '
+        '(text scale $scale)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      // The text starts a line and is wider than the box. Its last line
+      // ("sit amet " at 1x, "amet " at 2x) ends with a space, and the link
+      // still fits after that space.
+      final box = await _pump(
+        tester,
+        '<p>lorem ipsum dolor sit amet '
+        '<a href="https://example.com">link</a></p>',
+      );
+      final lines = _textLines(box);
+      final link = lines.singleWhere((f) => f['text'] == 'link');
+      final before = lines[lines.indexOf(link) - 1];
+      expect(before['lineIndex'], link['lineIndex']);
+      final glyph = 16 * scale;
+      final text = before['text'] as String;
+      final visibleEnd =
+          (before['offsetX'] as double) + text.trimRight().length * glyph;
+      expect(link['offsetX'], visibleEnd + glyph,
+          reason: 'no space between "$text" and "link"');
+    });
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+        'a link that starts with a space keeps one space after a wrapped '
+        'text run (text scale $scale)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final box = await _pump(
+        tester,
+        '<p>lorem ipsum dolor sit amet '
+        '<a href="https://example.com"> link</a></p>',
+      );
+      _expectGapBefore(_textLines(box), 'link', glyphs: 1, glyph: 16 * scale);
+    });
+  }
+
+  testWidgets('a link that starts with a space keeps one space after the text',
+      (tester) async {
+    final box = await _pump(
+      tester,
+      '<p>amet <a href="https://example.com"> link</a></p>',
+    );
+    _expectGapBefore(_textLines(box), 'link', glyphs: 1, glyph: 16);
+  });
+
+  testWidgets('a space after white-space: pre text does not collapse',
+      (tester) async {
+    final box = await _pump(
+      tester,
+      '<p><span style="white-space:pre">amet </span>'
+      '<a href="https://example.com"> link</a></p>',
+    );
+    _expectGapBefore(_textLines(box), 'link', glyphs: 2, glyph: 16);
+  });
+
+  final clippedAfterCollapsedSpace = {
+    'after another space':
+        'visible head <a href="https://example.com"> SECRET TAIL</a>',
+    'at the start of the line': '\n  visible head SECRET TAIL',
+  };
+  for (final entry in clippedAfterCollapsedSpace.entries) {
+    testWidgets(
+        'copying ellipsis text whose space collapsed ${entry.key} '
+        'leaves out the clipped part', (tester) async {
+      final box = await _pump(
+        tester,
+        '<div style="overflow:hidden;text-overflow:ellipsis;'
+        'white-space:nowrap">${entry.value}</div>',
+      );
+      box.selectAll();
+      final copied = box.getSelectedText();
+      expect(copied, contains('visible head'));
+      expect(copied, contains('SECR'));
+      expect(copied, isNot(contains('TAIL')));
+    });
+  }
 
   testWidgets('text-overflow: ellipsis works on the first block of a document',
       (tester) async {
