@@ -1,3 +1,8 @@
+// `package:flutter/material.dart` is deprecated from Flutter 3.47 (moved to
+// `material_ui`), but this package supports Flutter >=3.10 where that package
+// does not exist, so the import must stay.
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 import '../model/computed_style.dart';

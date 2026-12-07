@@ -1,5 +1,9 @@
 # Changelog — hyper_render_html
 
+## 1.7.2
+
+- Silence the `package:flutter/material.dart` deprecation reported by Flutter 3.50 analysis, as the root package did in 1.14.3. No behaviour change.
+
 ## 1.7.1
 
 - Requires `hyper_render_core: ^1.14.1`.

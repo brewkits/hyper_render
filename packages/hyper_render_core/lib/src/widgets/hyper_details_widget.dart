@@ -1,3 +1,8 @@
+// `package:flutter/material.dart` is deprecated from Flutter 3.47 (moved to
+// `material_ui`), but this package supports Flutter >=3.10 where that package
+// does not exist, so the import must stay.
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 import '../core/image_provider.dart';
@@ -129,7 +134,6 @@ class _HyperDetailsWidgetState extends State<HyperDetailsWidget>
         // ── Collapsible body ─────────────────────────────────────────────────
         SizeTransition(
           sizeFactor: _expandAnimation,
-          // ignore: deprecated_member_use
           axisAlignment: -1,
           child: Padding(
             padding: const EdgeInsets.only(left: 24, top: 4, bottom: 4),

@@ -1,5 +1,9 @@
 # Changelog — hyper_render_math
 
+## [1.7.1] - 2026-12-07
+
+- Silence the `package:flutter/material.dart` deprecation reported by Flutter 3.50 analysis, as the root package did in 1.14.3. No behaviour change.
+
 ## [1.7.0] - 2026-08-22
 
 ### 🚀 Update
