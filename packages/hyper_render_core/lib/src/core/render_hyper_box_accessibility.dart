@@ -57,8 +57,23 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
   String _buildTextContentForSemantics() {
     if (_document == null) return '';
 
+    // Content a child widget renders (a flex/grid item, a table cell, a
+    // `<details>` body) is announced by that widget, so repeating it here
+    // makes a screen reader read it twice. Atomic children are kept: an image
+    // announces its alt text only through this label.
+    final ownedByChildWidget = Set<UDTNode>.identity();
+    for (RenderBox? child = firstChild; child != null;) {
+      final data = child.parentData! as HyperBoxParentData;
+      final source = data.sourceNode;
+      if (source != null && source.type != NodeType.atomic) {
+        ownedByChildWidget.add(source);
+      }
+      child = data.nextSibling;
+    }
+
     final buffer = StringBuffer();
-    _document!.traverse((node) {
+    void visit(UDTNode node) {
+      if (ownedByChildWidget.contains(node)) return;
       switch (node.type) {
         case NodeType.text:
           buffer.write((node as TextNode).text);
@@ -84,7 +99,10 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
         default:
           break;
       }
-    });
+      node.children.forEach(visit);
+    }
+
+    visit(_document!);
 
     return buffer.toString().trim();
   }

@@ -813,11 +813,24 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     // If it's atomic (img, video), use existing logic
     if (node.type == NodeType.atomic) {
       return widgetBuilder?.call(node) ??
-          _buildDefaultAtomicWidget(node as AtomicNode,
+          _buildAnnouncedAtomicWidget(node as AtomicNode,
               imageLoader: imageLoader);
     }
 
     return null;
+  }
+
+  /// The default widget for an atomic node inside a flex or grid item, with
+  /// the semantics the document label no longer provides for it: an `<img>`
+  /// announces its alt text, and `alt=""` marks it decorative.
+  static Widget? _buildAnnouncedAtomicWidget(AtomicNode node,
+      {HyperImageLoader? imageLoader}) {
+    final widget = _buildDefaultAtomicWidget(node, imageLoader: imageLoader);
+    if (widget == null || node.tagName != 'img') return widget;
+    final alt = node.alt;
+    if (alt == null) return widget;
+    if (alt.isEmpty) return ExcludeSemantics(child: widget);
+    return Semantics(image: true, label: alt, child: widget);
   }
 
   /// Builds [nodes] as one paragraph, or returns `null` when they hold
@@ -1130,7 +1143,7 @@ class _InlineRunTextState extends State<_InlineRunText> {
         }
       case NodeType.atomic:
         var child = widget.widgetBuilder?.call(node) ??
-            HyperRenderWidget._buildDefaultAtomicWidget(node as AtomicNode,
+            HyperRenderWidget._buildAnnouncedAtomicWidget(node as AtomicNode,
                 imageLoader: widget.imageLoader);
         if (child == null) return;
         final onLinkTap = widget.onLinkTap;
