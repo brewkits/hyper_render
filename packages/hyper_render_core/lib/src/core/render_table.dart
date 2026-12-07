@@ -350,19 +350,10 @@ class _HyperTableState extends State<HyperTable> {
       }
       // The user-agent defaults also carry a border colour; only a colour
       // from the page's CSS replaces the widget's grid colour.
-      if (_borderColorProperties.any(style.isExplicitlySet)) return color;
+      if (style.isExplicitlySet('border-color')) return color;
     }
     return null;
   }
-
-  static const _borderColorProperties = [
-    'border',
-    'border-color',
-    'border-top',
-    'border-right',
-    'border-bottom',
-    'border-left',
-  ];
 
   Widget _buildCellContent(TableCellNode cellNode) {
     final spans = <InlineSpan>[];
@@ -812,8 +803,7 @@ class _HyperTableWidget extends MultiChildRenderObjectWidget {
 ///   2. For rowspan = 1 cells: contribute height to that row.
 ///   3. For rowspan > 1 cells: if their height overflows the spanned rows,
 ///      distribute the excess equally across those rows.
-///   4. Re-layout rowspan > 1 cells with tight height so they visually fill
-///      their allocated space (cell background covers the full span).
+///   4. Re-layout rowspan > 1 cells with tight height so they fill the span.
 ///
 /// **Borders** are painted as filled rectangles after children.
 class _RenderHyperTable extends RenderBox
@@ -1214,8 +1204,7 @@ class _RenderHyperTable extends RenderBox
       }
     }, children);
 
-    // — Pass 3: re-layout rowspan>1 cells with tight height so their
-    //           background fills the full visual span ————————————————————————
+    // — Pass 3: re-layout rowspan>1 cells with tight height to fill the span —
     _forEach((child, pd) {
       if (pd.rowspan > 1) {
         final endRow = math.min(pd.row + pd.rowspan, _rowCount);

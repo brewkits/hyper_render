@@ -69,6 +69,45 @@ void main() {
 
       expect(_paintedRects(tester, _defaultGrid), isNotEmpty);
     });
+
+    testWidgets('keeps the default colour when a header drops one border',
+        (tester) async {
+      await _pumpTable(tester, table, css: 'th { border-bottom: none; }');
+
+      expect(_paintedRects(tester, _defaultGrid), isNotEmpty);
+    });
+
+    testWidgets('keeps the default colour when a cell border is zero wide',
+        (tester) async {
+      await _pumpTable(tester, table, css: 'td { border-top: 0; }');
+
+      expect(_paintedRects(tester, _defaultGrid), isNotEmpty);
+    });
+
+    testWidgets('keeps the default colour when the border has no colour',
+        (tester) async {
+      await _pumpTable(tester, table, css: 'td { border: 1px solid; }');
+
+      expect(_paintedRects(tester, _defaultGrid), isNotEmpty);
+    });
+
+    testWidgets('keeps the cell colour after a side border without colour',
+        (tester) async {
+      await _pumpTable(tester, table,
+          css: 'td { border: 1px solid #3355AA; border-top: none; }');
+
+      expect(_paintedRects(tester, _cssGrid), isNotEmpty);
+      expect(_paintedRects(tester, _defaultGrid), isEmpty);
+    });
+
+    testWidgets('uses an rgb() border colour written with spaces',
+        (tester) async {
+      await _pumpTable(tester, table,
+          css: 'td { border: 1px solid rgb(51, 85, 170); }');
+
+      expect(_paintedRects(tester, _cssGrid), isNotEmpty);
+      expect(_paintedRects(tester, _defaultGrid), isEmpty);
+    });
   });
 
   group('collapsed table grid', () {
