@@ -631,6 +631,20 @@ void main() {
       expect(cardWidth(tester, 'S2'), closeTo(400, 0.5));
       expect(cardTop(tester, 'S2'), greaterThan(cardTop(tester, 'S1')));
     });
+
+    testWidgets('a negative flex-basis whose free space overflows lays out',
+        (tester) async {
+      const html = '''
+<div style="display:flex;flex-wrap:wrap;">
+  <div style="flex:1 1 -1e308px;">B1</div>
+  <div style="flex:1 1 -1e308px;">B2</div>
+</div>''';
+      await pumpHtml(tester, html, width: 400);
+      expect(tester.takeException(), isNull);
+      expect(cardWidth(tester, 'B1').isFinite, isTrue);
+      expect(cardWidth(tester, 'B2').isFinite, isTrue);
+      expect(cardTop(tester, 'B1'), cardTop(tester, 'B2'));
+    });
   });
 
   group('nowrap path is unaffected by the flex-basis shorthand change', () {
