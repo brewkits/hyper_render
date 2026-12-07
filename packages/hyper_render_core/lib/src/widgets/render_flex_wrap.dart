@@ -99,6 +99,7 @@ class _Item {
   _Item({
     required this.child,
     required this.base,
+    required this.hypothetical,
     required this.min,
     required this.max,
     required this.grow,
@@ -108,8 +109,11 @@ class _Item {
 
   final RenderBox child;
 
-  /// Base (pre-growth) main-axis size, already clamped to [min]/[max].
+  /// Flex base size: the size free space is distributed from.
   final double base;
+
+  /// [base] clamped to [min]/[max]: the size lines are packed by.
+  final double hypothetical;
   final double min;
   final double max;
   final double grow;
@@ -118,11 +122,12 @@ class _Item {
 
   /// Filled in by `_distribute`.
   double width = 0;
+  bool frozen = false;
 }
 
-/// Renders a wrapping flex line box: packs items into lines by their base size,
-/// then distributes each line's free space per `flex-grow` (or removes overflow
-/// per `flex-shrink`).
+/// Renders a wrapping flex line box: packs items into lines by their
+/// hypothetical size, then distributes each line's free space per `flex-grow`
+/// (or removes overflow per `flex-shrink`).
 class RenderFlexWrap extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, FlexWrapParentData>,
@@ -203,11 +208,30 @@ class RenderFlexWrap extends RenderBox
           ? double.nan
           : available * fraction;
 
-  double _minOf(ComputedStyle? s, double available) {
+  /// CSS `min-width`. `auto` is the automatic minimum size of a flex item
+  /// (CSS Flexbox §4.5): its min-content width capped by [max].
+  ///
+  /// `auto` stays 0 for a scroll container (`overflow` other than `visible`),
+  /// for an item with a `width`, whose box reports that width as its
+  /// min-content width, and for an item without a `flex-basis`, which is sized
+  /// from its max-content width and so never gets narrower than its
+  /// min-content width.
+  double _minOf(
+      RenderBox child, ComputedStyle? s, double available, double max) {
     if (s == null) return 0;
     if (s.minWidth != null) return s.minWidth!;
     final p = _pct(s.minWidthPercent, available);
-    return p.isNaN ? 0 : p;
+    if (!p.isNaN) return p;
+    final hasBasis =
+        s.flexBasis != null || !_pct(s.flexBasisPercent, available).isNaN;
+    if (!hasBasis ||
+        s.width != null ||
+        s.widthPercent != null ||
+        s.overflowX != HyperOverflow.visible ||
+        s.overflowY != HyperOverflow.visible) {
+      return 0;
+    }
+    return math.min(child.getMinIntrinsicWidth(double.infinity), max);
   }
 
   double _maxOf(ComputedStyle? s, double available) {
@@ -237,13 +261,18 @@ class RenderFlexWrap extends RenderBox
     while (child != null) {
       final pd = child.parentData! as FlexWrapParentData;
       final s = pd.style;
-      final min = math.max(0.0, _minOf(s, available));
-      final max = math.max(min, _maxOf(s, available));
-      var base = _baseOf(child, s, available).clamp(min, max);
-      if (available.isFinite) base = base.clamp(0.0, available);
+      final declaredMax = _maxOf(s, available);
+      final min = math.max(0.0, _minOf(child, s, available, declaredMax));
+      final max = math.max(min, declaredMax);
+      final base = _baseOf(child, s, available);
+      var hypothetical = base.clamp(min, max);
+      if (available.isFinite) {
+        hypothetical = hypothetical.clamp(0.0, available);
+      }
       items.add(_Item(
         child: child,
-        base: base.toDouble(),
+        base: base,
+        hypothetical: hypothetical.toDouble(),
         min: available.isFinite ? math.min(min, available) : min,
         max: max,
         grow: s?.flexGrow ?? 0,
@@ -265,14 +294,14 @@ class RenderFlexWrap extends RenderBox
     var current = <_Item>[];
     var extent = 0.0;
     for (final item in items) {
-      final candidate =
-          current.isEmpty ? item.base : extent + _spacing + item.base;
+      final size = item.hypothetical;
+      final candidate = current.isEmpty ? size : extent + _spacing + size;
       if (current.isNotEmpty && candidate > available + _epsilon) {
         lines.add(current);
         current = <_Item>[];
         extent = 0;
       }
-      extent = current.isEmpty ? item.base : extent + _spacing + item.base;
+      extent = current.isEmpty ? size : extent + _spacing + size;
       current.add(item);
     }
     if (current.isNotEmpty) lines.add(current);
@@ -280,49 +309,73 @@ class RenderFlexWrap extends RenderBox
   }
 
   /// Resolves each item's final main-axis size on one line, writing [_Item.width].
+  ///
+  /// CSS Flexbox §9.7: free space is shared from the flex base sizes. An item
+  /// clamped by its min or max size is frozen there, and the remaining space
+  /// is shared again among the others.
   void _distribute(List<_Item> line, double available) {
-    final gaps = _spacing * (line.length - 1);
-    var totalBase = 0.0;
-    for (final i in line) {
-      totalBase += i.base;
-    }
-
     if (!available.isFinite) {
       for (final i in line) {
-        i.width = i.base;
+        i.width = i.hypothetical;
       }
       return;
     }
 
-    final free = available - gaps - totalBase;
-    if (free > _epsilon) {
-      var totalGrow = 0.0;
-      for (final i in line) {
-        totalGrow += i.grow;
-      }
-      for (final i in line) {
-        i.width = totalGrow > 0 ? i.base + free * (i.grow / totalGrow) : i.base;
-      }
-    } else if (free < -_epsilon) {
-      // Only reachable when a single item's own minimum overflows the line.
-      var totalScaled = 0.0;
-      for (final i in line) {
-        totalScaled += i.shrink * i.base;
-      }
-      for (final i in line) {
-        i.width = totalScaled > 0
-            ? i.base + free * ((i.shrink * i.base) / totalScaled)
-            : i.base;
-      }
-    } else {
-      for (final i in line) {
-        i.width = i.base;
+    final inner = available - _spacing * (line.length - 1);
+    var totalHypothetical = 0.0;
+    for (final i in line) {
+      totalHypothetical += i.hypothetical;
+    }
+    final growing = totalHypothetical < inner;
+    double factorOf(_Item i) => growing ? i.grow : i.shrink * i.base;
+
+    var unfrozen = <_Item>[];
+    for (final i in line) {
+      if ((growing ? i.grow : i.shrink) == 0 ||
+          (growing && i.base > i.hypothetical) ||
+          (!growing && i.base < i.hypothetical)) {
+        i.width = i.hypothetical;
+        i.frozen = true;
+      } else {
+        unfrozen.add(i);
       }
     }
 
-    for (final i in line) {
-      i.width = i.width.clamp(i.min, math.max(i.min, i.max)).toDouble();
-      if (i.width < 0) i.width = 0;
+    while (unfrozen.isNotEmpty) {
+      var free = inner;
+      var totalFactor = 0.0;
+      for (final i in line) {
+        if (i.frozen) {
+          free -= i.width;
+        } else {
+          free -= i.base;
+          totalFactor += factorOf(i);
+        }
+      }
+
+      var totalViolation = 0.0;
+      final violations = <double>[];
+      for (final i in unfrozen) {
+        final target = totalFactor > 0
+            ? i.base + free * (factorOf(i) / totalFactor)
+            : i.base;
+        i.width = target.clamp(i.min, math.max(i.min, i.max)).toDouble();
+        violations.add(i.width - target);
+        totalViolation += i.width - target;
+      }
+
+      final next = <_Item>[];
+      for (var k = 0; k < unfrozen.length; k++) {
+        final v = violations[k];
+        final freeze = totalViolation.abs() <= _epsilon ||
+            (totalViolation > 0 ? v > 0 : v < 0);
+        if (freeze) {
+          unfrozen[k].frozen = true;
+        } else {
+          next.add(unfrozen[k]);
+        }
+      }
+      unfrozen = next;
     }
   }
 
@@ -484,7 +537,7 @@ class RenderFlexWrap extends RenderBox
     if (items.isEmpty) return 0;
     var total = _spacing * (items.length - 1);
     for (final i in items) {
-      total += i.base;
+      total += i.hypothetical;
     }
     return total;
   }
