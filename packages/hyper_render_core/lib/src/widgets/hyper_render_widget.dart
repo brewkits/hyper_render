@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../core/animation_controller.dart';
 import '../core/hyper_render_config.dart';
 import '../core/image_provider.dart';
+import '../core/lazy_image_queue.dart';
 import '../core/render_formula.dart';
 import '../core/render_hyper_box.dart';
 import '../core/render_media.dart';
@@ -261,7 +264,10 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     if (node.style.display == DisplayType.flex) {
       childWidget = widgetBuilder?.call(node);
       childWidget ??= _buildFlexContainerWidget(node, widgetBuilder,
-          selectable: selectable, onLinkTap: onLinkTap, rtl: rtl);
+          selectable: selectable,
+          onLinkTap: onLinkTap,
+          imageLoader: imageLoader,
+          rtl: rtl);
       if (childWidget != null) {
         children.add(_HyperChildWidget(
             node: node,
@@ -274,7 +280,10 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     if (node.style.display == DisplayType.grid) {
       childWidget = widgetBuilder?.call(node);
       childWidget ??= _buildGridContainerWidget(node, widgetBuilder,
-          selectable: selectable, onLinkTap: onLinkTap, rtl: rtl);
+          selectable: selectable,
+          onLinkTap: onLinkTap,
+          imageLoader: imageLoader,
+          rtl: rtl);
       if (childWidget != null) {
         children.add(_HyperChildWidget(
             node: node,
@@ -288,7 +297,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       childWidget = widgetBuilder?.call(node);
       // Fall back to default atomic widget for any unhandled atomic node
       if (childWidget == null && node is AtomicNode) {
-        childWidget = _buildDefaultAtomicWidget(node);
+        childWidget = _buildDefaultAtomicWidget(node, imageLoader: imageLoader);
       } else {
         childWidget ??= HyperRenderWidget(
           document: DocumentNode(children: node.children),
@@ -349,7 +358,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     else if (node.type == NodeType.atomic) {
       final atomicNode = node as AtomicNode;
       childWidget = widgetBuilder?.call(atomicNode);
-      childWidget ??= _buildDefaultAtomicWidget(atomicNode);
+      childWidget ??=
+          _buildDefaultAtomicWidget(atomicNode, imageLoader: imageLoader);
       if (childWidget != null) {
         children.add(_HyperChildWidget(
             node: node,
@@ -482,12 +492,13 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     HyperWidgetBuilder? widgetBuilder, {
     bool selectable = false,
     void Function(String)? onLinkTap,
+    HyperImageLoader? imageLoader,
     bool rtl = false,
   }) {
     final items = <GridItem>[];
     for (final child in node.children) {
-      final childWidget =
-          _buildFlexChild(child, widgetBuilder, onLinkTap: onLinkTap, rtl: rtl);
+      final childWidget = _buildFlexChild(child, widgetBuilder,
+          onLinkTap: onLinkTap, imageLoader: imageLoader, rtl: rtl);
       if (childWidget != null) {
         items.add(GridItem(
           child: childWidget,
@@ -500,7 +511,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
         node: node, items: items, selectable: selectable);
   }
 
-  static Widget? _buildDefaultAtomicWidget(AtomicNode node) {
+  static Widget? _buildDefaultAtomicWidget(AtomicNode node,
+      {HyperImageLoader? imageLoader}) {
     // SVG inline rendering
     if (node.tagName == 'svg') {
       final svgData = node.svgData;
@@ -557,6 +569,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
         height: height,
         borderRadius: 8.0,
         enableContextMenu: true,
+        imageLoader: imageLoader,
       );
     }
 
@@ -624,13 +637,14 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     HyperWidgetBuilder? widgetBuilder, {
     bool selectable = false,
     void Function(String)? onLinkTap,
+    HyperImageLoader? imageLoader,
     bool rtl = false,
   }) {
     // Recursively build children of flex container
     final flexChildren = <Widget>[];
     for (final child in node.children) {
-      final childWidget =
-          _buildFlexChild(child, widgetBuilder, onLinkTap: onLinkTap, rtl: rtl);
+      final childWidget = _buildFlexChild(child, widgetBuilder,
+          onLinkTap: onLinkTap, imageLoader: imageLoader, rtl: rtl);
       if (childWidget != null) {
         // Always carry the item's ComputedStyle: the wrapping-flex renderer
         // needs `min-width`/`max-width`/`width` even on items that declare no
@@ -687,10 +701,11 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     UDTNode node,
     HyperWidgetBuilder? widgetBuilder, {
     void Function(String)? onLinkTap,
+    HyperImageLoader? imageLoader,
     bool rtl = false,
   }) {
     final child = _buildFlexChildContent(node, widgetBuilder,
-        onLinkTap: onLinkTap, rtl: rtl);
+        onLinkTap: onLinkTap, imageLoader: imageLoader, rtl: rtl);
     final shift = node.style.relativeOffset(rtl: rtl);
     if (child == null || shift == Offset.zero) return child;
     return Transform.translate(offset: shift, child: child);
@@ -700,6 +715,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     UDTNode node,
     HyperWidgetBuilder? widgetBuilder, {
     void Function(String)? onLinkTap,
+    HyperImageLoader? imageLoader,
     bool rtl = false,
   }) {
     // If it's text content, convert to Text widget
@@ -722,13 +738,13 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     // An inline item is a paragraph of its own.
     if (node.type == NodeType.inline) {
       return _buildInlineRun(
-          [node], node.style.textAlign, onLinkTap, widgetBuilder);
+          [node], node.style.textAlign, onLinkTap, widgetBuilder, imageLoader);
     }
 
     // If it's a nested flex container, recursively build it
     if (node.type == NodeType.block && node.style.display == DisplayType.flex) {
       return _buildFlexContainerWidget(node, widgetBuilder,
-          onLinkTap: onLinkTap, rtl: rtl);
+          onLinkTap: onLinkTap, imageLoader: imageLoader, rtl: rtl);
     }
 
     // If it's a block, create a container
@@ -739,8 +755,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       final run = <UDTNode>[];
       void flushRun() {
         if (run.isEmpty) return;
-        final paragraph = _buildInlineRun(
-            List.of(run), node.style.textAlign, onLinkTap, widgetBuilder);
+        final paragraph = _buildInlineRun(List.of(run), node.style.textAlign,
+            onLinkTap, widgetBuilder, imageLoader);
         if (paragraph != null) blockChildren.add(paragraph);
         run.clear();
       }
@@ -754,7 +770,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
         }
         flushRun();
         final childWidget = _buildFlexChild(child, widgetBuilder,
-            onLinkTap: onLinkTap, rtl: rtl);
+            onLinkTap: onLinkTap, imageLoader: imageLoader, rtl: rtl);
         if (childWidget != null) {
           blockChildren.add(childWidget);
         }
@@ -797,7 +813,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     // If it's atomic (img, video), use existing logic
     if (node.type == NodeType.atomic) {
       return widgetBuilder?.call(node) ??
-          _buildDefaultAtomicWidget(node as AtomicNode);
+          _buildDefaultAtomicWidget(node as AtomicNode,
+              imageLoader: imageLoader);
     }
 
     return null;
@@ -810,6 +827,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     HyperTextAlign align,
     void Function(String)? onLinkTap,
     HyperWidgetBuilder? widgetBuilder,
+    HyperImageLoader? imageLoader,
   ) {
     if (nodes.every((node) =>
         isCssWhitespaceOnly(node.textContent) && !_containsAtomic(node))) {
@@ -820,6 +838,7 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       textAlign: _toTextAlign(align),
       onLinkTap: onLinkTap,
       widgetBuilder: widgetBuilder,
+      imageLoader: imageLoader,
     );
   }
 
@@ -997,12 +1016,14 @@ class _InlineRunText extends StatefulWidget {
     required this.textAlign,
     this.onLinkTap,
     this.widgetBuilder,
+    this.imageLoader,
   });
 
   final List<UDTNode> nodes;
   final TextAlign textAlign;
   final void Function(String)? onLinkTap;
   final HyperWidgetBuilder? widgetBuilder;
+  final HyperImageLoader? imageLoader;
 
   @override
   State<_InlineRunText> createState() => _InlineRunTextState();
@@ -1023,7 +1044,8 @@ class _InlineRunTextState extends State<_InlineRunText> {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.nodes, widget.nodes) ||
         oldWidget.onLinkTap != widget.onLinkTap ||
-        oldWidget.widgetBuilder != widget.widgetBuilder) {
+        oldWidget.widgetBuilder != widget.widgetBuilder ||
+        oldWidget.imageLoader != widget.imageLoader) {
       _disposeRecognizers();
       _spans = _buildSpans();
     }
@@ -1108,7 +1130,8 @@ class _InlineRunTextState extends State<_InlineRunText> {
         }
       case NodeType.atomic:
         var child = widget.widgetBuilder?.call(node) ??
-            HyperRenderWidget._buildDefaultAtomicWidget(node as AtomicNode);
+            HyperRenderWidget._buildDefaultAtomicWidget(node as AtomicNode,
+                imageLoader: widget.imageLoader);
         if (child == null) return;
         final onLinkTap = widget.onLinkTap;
         if (href != null && onLinkTap != null) {
@@ -1185,6 +1208,10 @@ class HyperImage extends StatelessWidget {
   /// Whether to show context menu on long press
   final bool enableContextMenu;
 
+  /// Loads the image through this loader instead of [Image.network], so an
+  /// app can serve every image from its own cache. `null` keeps the default.
+  final HyperImageLoader? imageLoader;
+
   const HyperImage({
     super.key,
     required this.src,
@@ -1194,69 +1221,81 @@ class HyperImage extends StatelessWidget {
     this.clipboardHandler,
     this.onImageAction,
     this.enableContextMenu = true,
+    this.imageLoader,
   });
 
   @override
   Widget build(BuildContext context) {
+    final loader = imageLoader;
     final imageWidget = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
-      child: Image.network(
-        src,
-        width: width,
-        height: height,
-        // cover crops to fill exact bounds; contain scales to fit without crop.
-        // When only one dimension (or neither) is specified, contain avoids
-        // unexpected cropping inside flex / intrinsic-size contexts.
-        fit: (width != null && height != null) ? BoxFit.cover : BoxFit.contain,
-        cacheWidth: width != null ? (width! * 2).toInt() : null,
-        cacheHeight: height != null ? (height! * 2).toInt() : null,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Container(
-            width: width ?? 100,
-            height: height ?? 100,
-            color: const Color(0xFFF5F5F5),
-            child: Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  value: loadingProgress.expectedTotalBytes != null
-                      ? loadingProgress.cumulativeBytesLoaded /
-                          loadingProgress.expectedTotalBytes!
-                      : null,
-                  strokeWidth: 2,
-                ),
-              ),
+      child: loader != null
+          ? _LoaderImage(
+              src: src,
+              width: width,
+              height: height,
+              loader: loader,
+            )
+          : Image.network(
+              src,
+              width: width,
+              height: height,
+              // cover crops to fill exact bounds; contain scales to fit without crop.
+              // When only one dimension (or neither) is specified, contain avoids
+              // unexpected cropping inside flex / intrinsic-size contexts.
+              fit: (width != null && height != null)
+                  ? BoxFit.cover
+                  : BoxFit.contain,
+              cacheWidth: width != null ? (width! * 2).toInt() : null,
+              cacheHeight: height != null ? (height! * 2).toInt() : null,
+              loadingBuilder: (context, child, loadingProgress) {
+                if (loadingProgress == null) return child;
+                return Container(
+                  width: width ?? 100,
+                  height: height ?? 100,
+                  color: const Color(0xFFF5F5F5),
+                  child: Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        value: loadingProgress.expectedTotalBytes != null
+                            ? loadingProgress.cumulativeBytesLoaded /
+                                loadingProgress.expectedTotalBytes!
+                            : null,
+                        strokeWidth: 2,
+                      ),
+                    ),
+                  ),
+                );
+              },
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                // When frame == null the image is still downloading; loadingBuilder
+                // already provides the placeholder, so return child unchanged to
+                // avoid hiding it behind opacity:0.  Once the first frame arrives,
+                // animate in from transparent to fully opaque.
+                if (wasSynchronouslyLoaded || frame == null) return child;
+                return TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: 1.0),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOut,
+                  builder: (_, value, child) =>
+                      Opacity(opacity: value, child: child),
+                  child: child,
+                );
+              },
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  width: width ?? 100,
+                  height: height ?? 100,
+                  color: const Color(0xFFE0E0E0),
+                  child: const Center(
+                    child: Icon(Icons.broken_image,
+                        size: 32, color: Color(0xFF9E9E9E)),
+                  ),
+                );
+              },
             ),
-          );
-        },
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          // When frame == null the image is still downloading; loadingBuilder
-          // already provides the placeholder, so return child unchanged to
-          // avoid hiding it behind opacity:0.  Once the first frame arrives,
-          // animate in from transparent to fully opaque.
-          if (wasSynchronouslyLoaded || frame == null) return child;
-          return TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-            builder: (_, value, child) => Opacity(opacity: value, child: child),
-            child: child,
-          );
-        },
-        errorBuilder: (context, error, stackTrace) {
-          return Container(
-            width: width ?? 100,
-            height: height ?? 100,
-            color: const Color(0xFFE0E0E0),
-            child: const Center(
-              child:
-                  Icon(Icons.broken_image, size: 32, color: Color(0xFF9E9E9E)),
-            ),
-          );
-        },
-      ),
     );
 
     if (!enableContextMenu) {
@@ -1441,4 +1480,125 @@ class _SvgPlaceholderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SvgPlaceholderPainter old) => old.svgData != svgData;
+}
+
+/// Draws an image fetched by a [HyperImageLoader].
+///
+/// Loads through [LazyImageQueue], like [RenderHyperBox], so requests for the
+/// same URL are shared. Each callback receives its own [ui.Image], which this
+/// state disposes.
+class _LoaderImage extends StatefulWidget {
+  const _LoaderImage({
+    required this.src,
+    required this.loader,
+    this.width,
+    this.height,
+  });
+
+  final String src;
+  final double? width;
+  final double? height;
+  final HyperImageLoader loader;
+
+  @override
+  State<_LoaderImage> createState() => _LoaderImageState();
+}
+
+class _LoaderImageState extends State<_LoaderImage> {
+  ui.Image? _image;
+  bool _failed = false;
+  int? _token;
+  bool _starting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_LoaderImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.src != widget.src || oldWidget.loader != widget.loader) {
+      _release();
+      _image = null;
+      _failed = false;
+      _start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+
+  void _release() {
+    final token = _token;
+    if (token != null) LazyImageQueue.instance.cancel(token);
+    _token = null;
+    _image?.dispose();
+  }
+
+  void _start() {
+    // The loader may call back synchronously, before enqueue returns.
+    _starting = true;
+    _token = LazyImageQueue.instance.enqueue(
+      url: widget.src,
+      priority: 0,
+      loader: widget.loader,
+      onLoad: (image) {
+        if (!mounted) {
+          image.dispose();
+          return;
+        }
+        _image?.dispose();
+        _image = image;
+        if (!_starting) setState(() {});
+      },
+      onError: (_) {
+        if (!mounted) return;
+        _failed = true;
+        if (!_starting) setState(() {});
+      },
+    );
+    _starting = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final width = widget.width;
+    final height = widget.height;
+    final image = _image;
+    if (image != null) {
+      return RawImage(
+        image: image,
+        width: width,
+        height: height,
+        fit: (width != null && height != null) ? BoxFit.cover : BoxFit.contain,
+      );
+    }
+    if (_failed) {
+      return Container(
+        width: width ?? 100,
+        height: height ?? 100,
+        color: const Color(0xFFE0E0E0),
+        child: const Center(
+          child: Icon(Icons.broken_image, size: 32, color: Color(0xFF9E9E9E)),
+        ),
+      );
+    }
+    return Container(
+      width: width ?? 100,
+      height: height ?? 100,
+      color: const Color(0xFFF5F5F5),
+      child: const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+    );
+  }
 }
