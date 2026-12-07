@@ -818,13 +818,19 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
 
     // If it's atomic (img, video), use existing logic
     if (node.type == NodeType.atomic) {
-      return widgetBuilder?.call(node) ??
+      return _compressible(widgetBuilder?.call(node)) ??
           _buildAnnouncedAtomicWidget(node as AtomicNode,
               imageLoader: imageLoader);
     }
 
     return null;
   }
+
+  /// Wraps a `widgetBuilder` widget placed inside a flex or grid item so that
+  /// min-content measurement stops at it: it may use [LayoutBuilder], which
+  /// throws on intrinsic queries.
+  static Widget? _compressible(Widget? built) =>
+      built == null ? null : _CompressibleWidth(child: built);
 
   /// The default widget for an atomic node inside a flex or grid item, with
   /// the semantics the document label no longer provides for it: an `<img>`
@@ -1148,9 +1154,11 @@ class _InlineRunTextState extends State<_InlineRunText> {
           _addSpans(child, recognizer, href, spans);
         }
       case NodeType.atomic:
-        var child = widget.widgetBuilder?.call(node) ??
-            HyperRenderWidget._buildAnnouncedAtomicWidget(node as AtomicNode,
-                imageLoader: widget.imageLoader);
+        var child =
+            HyperRenderWidget._compressible(widget.widgetBuilder?.call(node)) ??
+                HyperRenderWidget._buildAnnouncedAtomicWidget(
+                    node as AtomicNode,
+                    imageLoader: widget.imageLoader);
         if (child == null) return;
         final onLinkTap = widget.onLinkTap;
         if (href != null && onLinkTap != null) {
@@ -1501,8 +1509,9 @@ class _SvgPlaceholderPainter extends CustomPainter {
   bool shouldRepaint(_SvgPlaceholderPainter old) => old.svgData != svgData;
 }
 
-/// Reports a min-content width of 0, as CSS Sizing 3 §5.2.1 gives a replaced
-/// element with a percentage `width` or `max-width`.
+/// Reports a min-content width of 0 without asking the child. Used for a
+/// replaced element with a percentage `width` or `max-width` (CSS Sizing 3
+/// §5.2.1) and for `widgetBuilder` widgets, which may not support intrinsics.
 class _CompressibleWidth extends SingleChildRenderObjectWidget {
   const _CompressibleWidth({required super.child});
 
@@ -1514,6 +1523,17 @@ class _CompressibleWidth extends SingleChildRenderObjectWidget {
 class _RenderCompressibleWidth extends RenderProxyBox {
   @override
   double computeMinIntrinsicWidth(double height) => 0;
+
+  // A Column measuring its min-content width also asks each child for its
+  // height at an unbounded width. That answer doesn't affect the width, so the
+  // child isn't asked. Heights at a real width still come from the child.
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      width.isFinite ? super.computeMinIntrinsicHeight(width) : 0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      width.isFinite ? super.computeMaxIntrinsicHeight(width) : 0;
 }
 
 /// Draws an image fetched by a [HyperImageLoader].
