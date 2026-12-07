@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/image_provider.dart';
 import '../core/render_hyper_box.dart';
 import '../model/node.dart';
 import 'hyper_render_widget.dart';
@@ -25,10 +26,14 @@ class HyperDetailsWidget extends StatefulWidget {
   /// Widget builder forwarded from the parent [HyperRenderWidget].
   final HyperWidgetBuilder? widgetBuilder;
 
+  /// Image loader forwarded from the parent [HyperRenderWidget].
+  final HyperImageLoader? imageLoader;
+
   const HyperDetailsWidget({
     super.key,
     required this.detailsNode,
     this.widgetBuilder,
+    this.imageLoader,
   });
 
   @override
@@ -109,6 +114,7 @@ class _HyperDetailsWidgetState extends State<HyperDetailsWidget>
                       ? _SummaryContent(
                           node: summaryNode,
                           widgetBuilder: widget.widgetBuilder,
+                          imageLoader: widget.imageLoader,
                         )
                       : const Text(
                           'Details',
@@ -134,6 +140,7 @@ class _HyperDetailsWidgetState extends State<HyperDetailsWidget>
                 return HyperRenderWidget(
                   document: DocumentNode(children: [node]),
                   widgetBuilder: widget.widgetBuilder,
+                  imageLoader: widget.imageLoader,
                 );
               }).toList(),
             ),
@@ -161,8 +168,10 @@ class _HyperDetailsWidgetState extends State<HyperDetailsWidget>
 class _SummaryContent extends StatelessWidget {
   final UDTNode node;
   final HyperWidgetBuilder? widgetBuilder;
+  final HyperImageLoader? imageLoader;
 
-  const _SummaryContent({required this.node, this.widgetBuilder});
+  const _SummaryContent(
+      {required this.node, this.widgetBuilder, this.imageLoader});
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +184,7 @@ class _SummaryContent extends StatelessWidget {
     return HyperRenderWidget(
       document: doc,
       widgetBuilder: widgetBuilder,
+      imageLoader: imageLoader,
       baseStyle: const TextStyle(fontWeight: FontWeight.w500),
     );
   }

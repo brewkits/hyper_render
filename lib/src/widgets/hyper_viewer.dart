@@ -146,11 +146,17 @@ class HyperViewer extends StatefulWidget {
   /// widget to replace the default rendering, or `null` to fall through to the
   /// built-in behavior.
   ///
-  /// Example — replace all `<img>` nodes with a custom cached-network-image:
+  /// `<img>` nodes with an SVG source reach this builder too. Return `null`
+  /// for them, or call [buildSvgWidget], to keep the built-in `flutter_svg`
+  /// rendering. A builder that returns a widget for every `<img>` would
+  /// otherwise replace SVGs with a widget that may not render them.
+  ///
+  /// Example — replace raster `<img>` nodes with a custom cached-network-image
+  /// and keep the built-in SVG rendering:
   /// ```dart
   /// widgetBuilder: (node) {
   ///   if (node is AtomicNode && node.tagName == 'img' && node.src != null) {
-  ///     return CachedNetworkImage(imageUrl: node.src!);
+  ///     return buildSvgWidget(node) ?? CachedNetworkImage(imageUrl: node.src!);
   ///   }
   ///   return null; // use default rendering
   /// },
@@ -1515,13 +1521,13 @@ class _HyperViewerState extends State<HyperViewer>
     }
   }
 
-  /// Chains the built-in SVG builder before any user-supplied [widgetBuilder].
+  /// Chains any user-supplied [widgetBuilder] before the built-in SVG builder.
   ///
-  /// SVG nodes are handled by [buildSvgWidget] using `flutter_svg`.
-  /// All other nodes are passed to [widget.widgetBuilder] (if any).
+  /// Nodes the user builder returns `null` for fall through to
+  /// [buildSvgWidget], which renders SVG with `flutter_svg`.
   HyperWidgetBuilder get _effectiveWidgetBuilder {
     final userBuilder = widget.widgetBuilder;
-    return (UDTNode node) => buildSvgWidget(node) ?? userBuilder?.call(node);
+    return (UDTNode node) => userBuilder?.call(node) ?? buildSvgWidget(node);
   }
 
   /// Stores dangling floats from section [index] so section [index+1] picks
