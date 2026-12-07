@@ -899,6 +899,7 @@ class StyleResolver {
     // 4. Inherit from parent
     _applyInheritance(style, parentStyle);
     _applyReadabilityGuard(style);
+    if (node is TextNode) _applyPropagatedDecorations(style, node);
 
     // Store computed style on node
     node.style = style;
@@ -1956,7 +1957,7 @@ class StyleResolver {
         final border = _parseBorderShorthand(value);
         if (border != null) {
           style.borderWidth = style.borderWidth.copyWith(left: border.$1);
-          style.borderColor = border.$2;
+          if (border.$1 > 0) _applyBorderSideColor(style, border.$2);
           if (border.$3 != null) style.borderStyle = border.$3!;
           style.markExplicitlySet('border');
         }
@@ -1966,7 +1967,8 @@ class StyleResolver {
         final border = _parseBorderShorthand(value);
         if (border != null) {
           style.borderWidth = EdgeInsets.all(border.$1);
-          style.borderColor = border.$2;
+          style.borderColor = border.$2 ?? const Color(0xFF000000);
+          if (border.$2 != null) style.markExplicitlySet('border-color');
           if (border.$3 != null) style.borderStyle = border.$3!;
           style.markExplicitlySet('border');
         }
@@ -2284,6 +2286,10 @@ class StyleResolver {
         final borderStyle = _parseBorderStyle(value);
         if (borderStyle != null) {
           style.borderStyle = borderStyle;
+          style.borderTopStyle = null;
+          style.borderRightStyle = null;
+          style.borderBottomStyle = null;
+          style.borderLeftStyle = null;
           style.markExplicitlySet('border-style');
         }
         break;
@@ -2534,7 +2540,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(top: w);
-          style.borderColor = c;
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderTopStyle = s;
           style.markExplicitlySet('border-top');
         }
@@ -2545,7 +2551,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(right: w);
-          style.borderColor = c;
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderRightStyle = s;
           style.markExplicitlySet('border-right');
         }
@@ -2556,7 +2562,7 @@ class StyleResolver {
         if (parsed != null) {
           final (w, c, s) = parsed;
           style.borderWidth = style.borderWidth.copyWith(bottom: w);
-          style.borderColor = c;
+          if (w > 0) _applyBorderSideColor(style, c);
           if (s != null) style.borderBottomStyle = s;
           style.markExplicitlySet('border-bottom');
         }
@@ -2962,10 +2968,10 @@ class StyleResolver {
   }
 
   /// Parse border shorthand (e.g., "1px solid red")
-  (double, Color, HyperBorderStyle?)? _parseBorderShorthand(String value) {
-    final parts = value.trim().split(_Re.whitespace);
+  (double, Color?, HyperBorderStyle?)? _parseBorderShorthand(String value) {
+    final parts = _splitOutsideParens(value);
     double width = 1.0;
-    Color color = const Color(0xFF000000);
+    Color? color;
     HyperBorderStyle? borderStyle;
 
     for (final part in parts) {
@@ -2986,6 +2992,17 @@ class StyleResolver {
     }
     if (borderStyle == HyperBorderStyle.none) width = 0;
     return (width, color, borderStyle);
+  }
+
+  void _applyBorderSideColor(ComputedStyle style, Color? color) {
+    if (color == null) {
+      if (!style.isExplicitlySet('border-color')) {
+        style.borderColor = const Color(0xFF000000);
+      }
+      return;
+    }
+    style.borderColor = color;
+    style.markExplicitlySet('border-color');
   }
 
   /// Parse CSS float value
@@ -3382,6 +3399,7 @@ class StyleResolver {
   HyperBorderStyle? _parseBorderStyle(String value) {
     switch (value.toLowerCase().trim()) {
       case 'none':
+      case 'hidden':
         return HyperBorderStyle.none;
       case 'solid':
         return HyperBorderStyle.solid;
@@ -3605,6 +3623,49 @@ class StyleResolver {
       inherited.addAll(style.customProperties); // child overrides parent
       style.customProperties = inherited;
     }
+  }
+
+  /// Gives a text node the text decorations of the elements around it.
+  ///
+  /// `text-decoration` does not inherit, but CSS propagates it: an element's
+  /// underline or line-through is drawn across all the text inside it, in
+  /// that element's `text-decoration-color` (its `color` by default), and a
+  /// descendant cannot remove it with `text-decoration: none`. Floats,
+  /// absolutely positioned elements and inline-blocks do not get the
+  /// decorations of the elements around them (CSS Text Decoration 3, §2).
+  /// The renderers draw text with the text node's own style, so the
+  /// decoration has to be set there.
+  void _applyPropagatedDecorations(ComputedStyle style, TextNode node) {
+    final propagated = <TextDecoration>[];
+    Color? color;
+    for (UDTNode? box = node.parent; box != null; box = box.parent) {
+      final decoration = box.style.textDecoration;
+      if (decoration != null && decoration != TextDecoration.none) {
+        propagated.add(decoration);
+        color ??= box.style.textDecorationColor ?? box.style.color;
+      }
+      if (_stopsDecorationPropagation(box)) break;
+    }
+    if (propagated.isEmpty) return;
+    final own = style.textDecoration;
+    style.textDecoration =
+        TextDecoration.combine([if (own != null) own, ...propagated]);
+    style.textDecorationColor ??= color;
+  }
+
+  /// Whether [box] keeps the decorations of its ancestors away from its
+  /// content: it is out of flow or an inline-block. A flex or grid item is
+  /// blockified and does not float (CSS Flexbox 1 §3, CSS Grid 1 §5.1), so
+  /// neither `display: inline-block` nor `float` stops the decorations.
+  bool _stopsDecorationPropagation(UDTNode box) {
+    final style = box.style;
+    if (style.position == 'absolute' || style.position == 'fixed') return true;
+    final container = box.parent?.style.display;
+    if (container == DisplayType.flex || container == DisplayType.grid) {
+      return false;
+    }
+    return style.float != HyperFloat.none ||
+        style.display == DisplayType.inlineBlock;
   }
 
   // ============================================

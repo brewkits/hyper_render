@@ -47,6 +47,24 @@ void main() {
         expect(taps, ['https://example.com/more']);
       });
 
+      testWidgets('underlines link text', (tester) async {
+        await _pumpCard(tester, style);
+
+        final paragraph = tester
+            .widget<RichText>(find.text('Read more here', findRichText: true));
+        final decorations = <String, TextDecoration?>{};
+        paragraph.text.visitChildren((span) {
+          if (span is TextSpan && span.text != null) {
+            decorations[span.text!] = span.style?.decoration;
+          }
+          return true;
+        });
+
+        expect(decorations['more'], TextDecoration.underline);
+        expect(decorations['Read '], isNot(TextDecoration.underline));
+        expect(decorations[' here'], isNot(TextDecoration.underline));
+      });
+
       testWidgets('exposes links and headings to screen readers',
           (tester) async {
         final semantics = tester.ensureSemantics();
