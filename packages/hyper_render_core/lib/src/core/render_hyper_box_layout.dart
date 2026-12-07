@@ -701,6 +701,12 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
         whiteSpace == 'break-spaces';
   }
 
+  bool _endsWithCollapsibleSpace(Fragment fragment) =>
+      fragment.type == FragmentType.text &&
+      fragment.text != null &&
+      fragment.text!.endsWith(' ') &&
+      !_isPreformattedWhiteSpace(fragment.style.whiteSpace);
+
   TextPainter _getTextPainter(String text, ComputedStyle style) {
     // Per-fragment text direction (supports RTL via CSS direction: rtl)
     final fragmentDirection =
@@ -1435,9 +1441,12 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
         return;
       }
 
+      final tokenized = fragment;
       // Collapsible spaces at the start of a line are removed (CSS Text 3
-      // §4.1.2), e.g. the indentation newline after `<p>` or after `<br>`.
-      if (currentLineFragments.isEmpty &&
+      // §4.1.2), e.g. the indentation newline after `<p>` or after `<br>`,
+      // and so are those right after another collapsible space (§4.1.1).
+      if ((currentLineFragments.isEmpty ||
+              _endsWithCollapsibleSpace(currentLineFragments.last)) &&
           fragment.type == FragmentType.text &&
           fragment.text != null) {
         final ws = fragment.style.whiteSpace;
@@ -1483,7 +1492,7 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
         // the truncation pass so getSelectedText / a11y don't leak the
         // clipped suffix. Defaults to 0 (fully hidden) and gets raised when
         // a partial prefix fits on the line.
-        fragment.ellipsisVisibleLength = 0;
+        tokenized.ellipsisVisibleLength = 0;
 
         if (fitWidth > 0) {
           // Find how many characters fit before the ellipsis
@@ -1508,7 +1517,9 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
                 lineHeight = h;
                 maxBaseline = b;
               });
-              fragment.ellipsisVisibleLength = clippedText.length;
+              tokenized.ellipsisVisibleLength = fragment.globalOffset -
+                  tokenized.globalOffset +
+                  clippedText.length;
             }
           }
         }
@@ -1655,7 +1666,23 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
                     characterOffset: fragment.characterOffset + startOffset,
                   )..globalOffset = fragment.globalOffset + startOffset;
 
-                  lineFrag.measuredSize = Size(lm.width, lm.height);
+                  // LineMetrics.width leaves out trailing spaces. Spaces hang
+                  // only at a line end (CSS Text 3 §4.1.2), and the next
+                  // fragment can continue this last line, so add their width.
+                  var lineWidth = lm.width;
+                  if (mIdx == metrics.length - 1) {
+                    var trailingSpaces = 0;
+                    for (var i = lineText.length - 1;
+                        i >= 0 && lineText.codeUnitAt(i) == 0x20;
+                        i--) {
+                      trailingSpaces++;
+                    }
+                    if (trailingSpaces > 0) {
+                      lineWidth += trailingSpaces *
+                          _getTextPainter(' ', fragment.style).width;
+                    }
+                  }
+                  lineFrag.measuredSize = Size(lineWidth, lm.height);
                   lineFrag.baseline = lm.ascent;
 
                   lineFrag.offset = Offset(currentX, currentY);
