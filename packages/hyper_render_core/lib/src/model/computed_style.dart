@@ -499,6 +499,9 @@ class ComputedStyle {
   /// CSS text-decoration-color
   Color? textDecorationColor;
 
+  /// CSS text-decoration-style
+  TextDecorationStyle? textDecorationStyle;
+
   /// CSS line-height (as multiplier) - INHERITABLE
   double? lineHeight;
 
@@ -817,6 +820,7 @@ class ComputedStyle {
     this.fontFamily,
     this.textDecoration,
     this.textDecorationColor,
+    this.textDecorationStyle,
     this.lineHeight,
     this.letterSpacing,
     this.wordSpacing,
@@ -962,6 +966,7 @@ class ComputedStyle {
       fontFamily: fontFamily,
       decoration: textDecoration,
       decorationColor: textDecorationColor,
+      decorationStyle: textDecorationStyle,
       // Use the author-specified line-height; null → font's natural metrics,
       // which matches how flutter_html / RichText behaves.
       height: lineHeight,
@@ -1005,6 +1010,7 @@ class ComputedStyle {
     String? fontFamily,
     TextDecoration? textDecoration,
     Color? textDecorationColor,
+    TextDecorationStyle? textDecorationStyle,
     double? lineHeight,
     double? letterSpacing,
     double? wordSpacing,
@@ -1122,6 +1128,7 @@ class ComputedStyle {
       fontFamily: fontFamily ?? this.fontFamily,
       textDecoration: textDecoration ?? this.textDecoration,
       textDecorationColor: textDecorationColor ?? this.textDecorationColor,
+      textDecorationStyle: textDecorationStyle ?? this.textDecorationStyle,
       lineHeight: lineHeight ?? this.lineHeight,
       letterSpacing: letterSpacing ?? this.letterSpacing,
       wordSpacing: wordSpacing ?? this.wordSpacing,

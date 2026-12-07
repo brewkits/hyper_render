@@ -121,7 +121,7 @@ This document lists CSS property support in HyperRender.
 | `text-align` | ✅ | left, right, center, justify | LTR and box-level RTL block/paragraph text. `justify` distributes inter-word space (last line left-aligned per CSS). An explicit `text-align` overrides the RTL default right edge; an unset RTL paragraph right-packs (`start`) |
 | `text-decoration` | ✅ | none, underline, overline, line-through | |
 | `text-decoration-color` | ✅ | All CSS colors | |
-| `text-decoration-style` | ✅ | solid, dashed, dotted, double | |
+| `text-decoration-style` | ✅ | solid, dashed, dotted, double, wavy | |
 | `text-transform` | ❌ | — | Parsed into `ComputedStyle.textTransform` and read by nothing in the render path — text is painted verbatim |
 | `text-indent` | ✅ | px, em, rem, pt, % | First line of a block (LTR); inherits. `%` resolves against the containing block width |
 | `text-overflow` | ✅ | clip, ellipsis | |
