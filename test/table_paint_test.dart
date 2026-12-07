@@ -100,6 +100,42 @@ void main() {
       expect(_paintedRects(tester, _defaultGrid), isEmpty);
     });
 
+    testWidgets('keeps the cell colour when the left border is none',
+        (tester) async {
+      await _pumpTable(tester, table,
+          css: 'td { border: 1px solid #3355AA; border-left: none; }');
+
+      expect(_paintedRects(tester, _cssGrid), isNotEmpty);
+      expect(_paintedRects(tester, _defaultGrid), isEmpty);
+    });
+
+    testWidgets('keeps the cell colour when only horizontal borders remain',
+        (tester) async {
+      await _pumpTable(tester, table,
+          css: 'td { border: 1px solid #3355AA; '
+              'border-left: none; border-right: none; }');
+
+      expect(_paintedRects(tester, _cssGrid), isNotEmpty);
+      expect(_paintedRects(tester, _defaultGrid), isEmpty);
+    });
+
+    testWidgets('keeps the default colour when the border style is none',
+        (tester) async {
+      await _pumpTable(tester, table,
+          css: 'td { border-style: none; border-color: #3355AA; }');
+
+      expect(_paintedRects(tester, _defaultGrid), isNotEmpty);
+      expect(_paintedRects(tester, _cssGrid), isEmpty);
+    });
+
+    testWidgets('keeps the default colour when the border shorthand is none',
+        (tester) async {
+      await _pumpTable(tester, table, css: 'td { border: 1px none #3355AA; }');
+
+      expect(_paintedRects(tester, _defaultGrid), isNotEmpty);
+      expect(_paintedRects(tester, _cssGrid), isEmpty);
+    });
+
     testWidgets('uses an rgb() border colour written with spaces',
         (tester) async {
       await _pumpTable(tester, table,

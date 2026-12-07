@@ -345,7 +345,8 @@ class _HyperTableState extends State<HyperTable> {
       final color = style.borderColor;
       if (color == null ||
           style.borderWidth == EdgeInsets.zero ||
-          style.borderStyle == HyperBorderStyle.none) {
+          (style.borderStyle == HyperBorderStyle.none &&
+              style.isExplicitlySet('border-style'))) {
         continue;
       }
       // The user-agent defaults also carry a border colour; only a colour
