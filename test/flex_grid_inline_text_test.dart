@@ -66,6 +66,65 @@ void main() {
 
         semantics.dispose();
       });
+
+      testWidgets('keeps an image inside a link and makes it tappable',
+          (tester) async {
+        final taps = <String>[];
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: HyperViewer(
+              html: '<div style="$style"><div>'
+                  '<a href="https://example.com/card">'
+                  '<img src="https://example.com/a.png"> Open</a>'
+                  '</div></div>',
+              mode: HyperRenderMode.sync,
+              selectable: false,
+              onLinkTap: taps.add,
+              widgetBuilder: (node) =>
+                  node is AtomicNode && node.tagName == 'img'
+                      ? const SizedBox(
+                          key: Key('card-image'), width: 40, height: 40)
+                      : null,
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('card-image')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('card-image')));
+        expect(taps, ['https://example.com/card']);
+
+        await tester.tapOnText(find.textRange.ofSubstring('Open'));
+        expect(taps, hasLength(2));
+      });
+
+      testWidgets('an image outside a link is not tappable', (tester) async {
+        final taps = <String>[];
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: HyperViewer(
+              html: '<div style="$style"><div>'
+                  '<span><img src="https://example.com/a.png"> Plain</span>'
+                  '</div></div>',
+              mode: HyperRenderMode.sync,
+              selectable: false,
+              onLinkTap: taps.add,
+              widgetBuilder: (node) =>
+                  node is AtomicNode && node.tagName == 'img'
+                      ? const SizedBox(
+                          key: Key('card-image'), width: 40, height: 40)
+                      : null,
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('card-image')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('card-image')),
+            warnIfMissed: false);
+        expect(taps, isEmpty);
+      });
     });
   }
 }

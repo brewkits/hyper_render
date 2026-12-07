@@ -706,7 +706,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
 
     // An inline item is a paragraph of its own.
     if (node.type == NodeType.inline) {
-      return _buildInlineRun([node], node.style.textAlign, onLinkTap);
+      return _buildInlineRun(
+          [node], node.style.textAlign, onLinkTap, widgetBuilder);
     }
 
     // If it's a nested flex container, recursively build it
@@ -723,8 +724,8 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
       final run = <UDTNode>[];
       void flushRun() {
         if (run.isEmpty) return;
-        final paragraph =
-            _buildInlineRun(List.of(run), node.style.textAlign, onLinkTap);
+        final paragraph = _buildInlineRun(
+            List.of(run), node.style.textAlign, onLinkTap, widgetBuilder);
         if (paragraph != null) blockChildren.add(paragraph);
         run.clear();
       }
@@ -792,16 +793,24 @@ class HyperRenderWidget extends MultiChildRenderObjectWidget {
     List<UDTNode> nodes,
     HyperTextAlign align,
     void Function(String)? onLinkTap,
+    HyperWidgetBuilder? widgetBuilder,
   ) {
-    if (nodes.every((node) => isCssWhitespaceOnly(node.textContent))) {
+    if (nodes.every((node) =>
+        isCssWhitespaceOnly(node.textContent) && !_containsAtomic(node))) {
       return null;
     }
     return _InlineRunText(
       nodes: nodes,
       textAlign: _toTextAlign(align),
       onLinkTap: onLinkTap,
+      widgetBuilder: widgetBuilder,
     );
   }
+
+  /// Whether [node] is, or holds, a replaced element such as `<img>`, which
+  /// has no text but still makes the run worth rendering.
+  static bool _containsAtomic(UDTNode node) =>
+      node.type == NodeType.atomic || node.children.any(_containsAtomic);
 
   static bool _isHeading(UDTNode node) {
     final tag = node.tagName;
@@ -963,17 +972,21 @@ class _HyperFloatChildWidget extends ParentDataWidget<HyperBoxParentData> {
 
 /// Text, inline and `<br>` nodes of a flex or grid item laid out as one
 /// paragraph. Each `<a href>` gets a [TapGestureRecognizer] that calls
-/// [onLinkTap], which also exposes it to screen readers as a link.
+/// [onLinkTap], which also exposes it to screen readers as a link. A replaced
+/// element such as `<img>` inside an inline element becomes a [WidgetSpan];
+/// inside an `<a href>` it is tappable and announced as a link too.
 class _InlineRunText extends StatefulWidget {
   const _InlineRunText({
     required this.nodes,
     required this.textAlign,
     this.onLinkTap,
+    this.widgetBuilder,
   });
 
   final List<UDTNode> nodes;
   final TextAlign textAlign;
   final void Function(String)? onLinkTap;
+  final HyperWidgetBuilder? widgetBuilder;
 
   @override
   State<_InlineRunText> createState() => _InlineRunTextState();
@@ -981,7 +994,7 @@ class _InlineRunText extends StatefulWidget {
 
 class _InlineRunTextState extends State<_InlineRunText> {
   final _recognizers = <TapGestureRecognizer>[];
-  late List<TextSpan> _spans;
+  late List<InlineSpan> _spans;
 
   @override
   void initState() {
@@ -993,7 +1006,8 @@ class _InlineRunTextState extends State<_InlineRunText> {
   void didUpdateWidget(_InlineRunText oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.nodes, widget.nodes) ||
-        oldWidget.onLinkTap != widget.onLinkTap) {
+        oldWidget.onLinkTap != widget.onLinkTap ||
+        oldWidget.widgetBuilder != widget.widgetBuilder) {
       _disposeRecognizers();
       _spans = _buildSpans();
     }
@@ -1012,17 +1026,26 @@ class _InlineRunTextState extends State<_InlineRunText> {
     _recognizers.clear();
   }
 
-  List<TextSpan> _buildSpans() {
-    final spans = <TextSpan>[];
+  /// Text of the last span, or `null` when it is not text (a placeholder).
+  static String? _lastText(List<InlineSpan> spans) {
+    final last = spans.isEmpty ? null : spans.last;
+    return last is TextSpan ? last.text : null;
+  }
+
+  List<InlineSpan> _buildSpans() {
+    final spans = <InlineSpan>[];
     for (final node in widget.nodes) {
-      _addSpans(node, null, spans);
+      _addSpans(node, null, null, spans);
     }
-    if (spans.isNotEmpty && spans.last.text!.endsWith(' ')) {
-      final last = spans.removeLast();
-      final text = last.text!.trimRight();
+    final lastSpan = spans.isEmpty ? null : spans.last;
+    if (lastSpan is TextSpan && (lastSpan.text?.endsWith(' ') ?? false)) {
+      spans.removeLast();
+      final text = lastSpan.text!.trimRight();
       if (text.isNotEmpty) {
         spans.add(TextSpan(
-            text: text, style: last.style, recognizer: last.recognizer));
+            text: text,
+            style: lastSpan.style,
+            recognizer: lastSpan.recognizer));
       }
     }
     return spans;
@@ -1031,7 +1054,8 @@ class _InlineRunTextState extends State<_InlineRunText> {
   void _addSpans(
     UDTNode node,
     TapGestureRecognizer? recognizer,
-    List<TextSpan> spans,
+    String? href,
+    List<InlineSpan> spans,
   ) {
     switch (node.type) {
       case NodeType.text:
@@ -1040,9 +1064,10 @@ class _InlineRunTextState extends State<_InlineRunText> {
         if (!preserve) {
           // Collapse whitespace across node boundaries as CSS does.
           text = text.replaceAll(cssWhitespaceRun, ' ');
+          final previous = _lastText(spans);
           final lineStart = spans.isEmpty ||
-              spans.last.text!.endsWith(' ') ||
-              spans.last.text!.endsWith('\n');
+              (previous != null &&
+                  (previous.endsWith(' ') || previous.endsWith('\n')));
           if (lineStart && text.startsWith(' ')) text = text.substring(1);
         }
         if (text.isEmpty) return;
@@ -1054,15 +1079,38 @@ class _InlineRunTextState extends State<_InlineRunText> {
       case NodeType.lineBreak:
         spans.add(const TextSpan(text: '\n'));
       case NodeType.inline:
-        final href = node.tagName == 'a' ? node.attributes['href'] : null;
+        final nodeHref = node.tagName == 'a' ? node.attributes['href'] : null;
         final onLinkTap = widget.onLinkTap;
-        if (href != null && onLinkTap != null) {
-          recognizer = TapGestureRecognizer()..onTap = () => onLinkTap(href);
+        if (nodeHref != null && onLinkTap != null) {
+          recognizer = TapGestureRecognizer()
+            ..onTap = () => onLinkTap(nodeHref);
           _recognizers.add(recognizer);
+          href = nodeHref;
         }
         for (final child in node.children) {
-          _addSpans(child, recognizer, spans);
+          _addSpans(child, recognizer, href, spans);
         }
+      case NodeType.atomic:
+        var child = widget.widgetBuilder?.call(node) ??
+            HyperRenderWidget._buildDefaultAtomicWidget(node as AtomicNode);
+        if (child == null) return;
+        final onLinkTap = widget.onLinkTap;
+        if (href != null && onLinkTap != null) {
+          // A WidgetSpan can't carry a recognizer, so make the widget itself
+          // tappable and announce it as a link.
+          child = Semantics(
+            link: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onLinkTap(href!),
+              child: child,
+            ),
+          );
+        }
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: child,
+        ));
       default:
         break;
     }
