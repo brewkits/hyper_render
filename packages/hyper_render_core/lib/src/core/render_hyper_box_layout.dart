@@ -1655,7 +1655,23 @@ extension _RenderHyperBoxLayout on RenderHyperBox {
                     characterOffset: fragment.characterOffset + startOffset,
                   )..globalOffset = fragment.globalOffset + startOffset;
 
-                  lineFrag.measuredSize = Size(lm.width, lm.height);
+                  // LineMetrics.width leaves out trailing spaces. Spaces hang
+                  // only at a line end (CSS Text 3 §4.1.2), and the next
+                  // fragment can continue this last line, so add their width.
+                  var lineWidth = lm.width;
+                  if (mIdx == metrics.length - 1) {
+                    var trailingSpaces = 0;
+                    for (var i = lineText.length - 1;
+                        i >= 0 && lineText.codeUnitAt(i) == 0x20;
+                        i--) {
+                      trailingSpaces++;
+                    }
+                    if (trailingSpaces > 0) {
+                      lineWidth += trailingSpaces *
+                          _getTextPainter(' ', fragment.style).width;
+                    }
+                  }
+                  lineFrag.measuredSize = Size(lineWidth, lm.height);
                   lineFrag.baseline = lm.ascent;
 
                   lineFrag.offset = Offset(currentX, currentY);

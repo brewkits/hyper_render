@@ -219,6 +219,33 @@ void main() {
     expect(f['text'], 'short line');
   });
 
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+        'a wrapped text run keeps the space before a link on its last line '
+        '(text scale $scale)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      // The text starts a line and is wider than the box. Its last line
+      // ("sit amet " at 1x, "amet " at 2x) ends with a space, and the link
+      // still fits after that space.
+      final box = await _pump(
+        tester,
+        '<p>lorem ipsum dolor sit amet '
+        '<a href="https://example.com">link</a></p>',
+      );
+      final lines = _textLines(box);
+      final link = lines.singleWhere((f) => f['text'] == 'link');
+      final before = lines[lines.indexOf(link) - 1];
+      expect(before['lineIndex'], link['lineIndex']);
+      final glyph = 16 * scale;
+      final text = before['text'] as String;
+      final visibleEnd =
+          (before['offsetX'] as double) + text.trimRight().length * glyph;
+      expect(link['offsetX'], visibleEnd + glyph,
+          reason: 'no space between "$text" and "link"');
+    });
+  }
+
   testWidgets('text-overflow: ellipsis works on the first block of a document',
       (tester) async {
     // No preceding block, margin or padding: this block used to emit no
