@@ -179,6 +179,9 @@ class _BlockDecoration {
   final Gradient? backgroundGradient;
   final Color? borderLeftColor;
   final double borderLeftWidth;
+
+  /// Widths of all four sides, for a border without a left side.
+  final EdgeInsets borderWidth;
   final BorderRadius? borderRadius;
   final List<BoxShadow>? boxShadow;
   final ui.ImageFilter? filter;
@@ -197,6 +200,7 @@ class _BlockDecoration {
     this.backgroundGradient,
     this.borderLeftColor,
     this.borderLeftWidth = 0,
+    this.borderWidth = EdgeInsets.zero,
     this.borderRadius,
     this.boxShadow,
     this.filter,
@@ -221,6 +225,8 @@ class _TextPainterKey {
   final FontWeight? fontWeight;
   final FontStyle? fontStyle;
   final Color? color;
+  final TextDecoration? decoration;
+  final Color? decorationColor;
   final String? fontFamily;
   final double? lineHeight;
   final double? letterSpacing;
@@ -241,6 +247,8 @@ class _TextPainterKey {
     required this.fontWeight,
     required this.fontStyle,
     required this.color,
+    required this.decoration,
+    required this.decorationColor,
     required this.fontFamily,
     required this.lineHeight,
     required this.letterSpacing,
@@ -258,6 +266,8 @@ class _TextPainterKey {
         other.fontWeight == fontWeight &&
         other.fontStyle == fontStyle &&
         other.color == color &&
+        other.decoration == decoration &&
+        other.decorationColor == decorationColor &&
         other.fontFamily == fontFamily &&
         other.lineHeight == lineHeight &&
         other.letterSpacing == letterSpacing &&
@@ -273,6 +283,8 @@ class _TextPainterKey {
         fontWeight,
         fontStyle,
         color,
+        decoration,
+        decorationColor,
         fontFamily,
         lineHeight,
         letterSpacing,

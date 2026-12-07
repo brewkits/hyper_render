@@ -273,6 +273,42 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('link after a space is labelled with its own text',
+        (tester) async {
+      final labels = await _pumpLinkLabels(
+        tester,
+        '<p>amet <a href="https://example.com">link</a></p>',
+      );
+      expect(labels, ['link']);
+    });
+
+    testWidgets('link whose text starts with a collapsed space keeps its node',
+        (tester) async {
+      final labels = await _pumpLinkLabels(
+        tester,
+        '<p>amet <a href="https://example.com"> link</a></p>',
+      );
+      expect(labels, ['link']);
+    });
+
+    testWidgets('link with a collapsed leading space stays apart from the next',
+        (tester) async {
+      final labels = await _pumpLinkLabels(
+        tester,
+        '<p>amet <a href="https://a.example"> first</a> and '
+        '<a href="https://b.example">second</a></p>',
+      );
+      expect(labels, unorderedEquals(['first', 'second']));
+    });
+
+    testWidgets('pretty-printed link text keeps its node', (tester) async {
+      final labels = await _pumpLinkLabels(
+        tester,
+        '<p>amet <a href="https://example.com">\n  link\n</a></p>',
+      );
+      expect(labels, ['link']);
+    });
+
     testWidgets('image alt text is included in semantic label (WCAG 1.1.1)',
         (tester) async {
       await mockNetworkImagesFor(() async {
@@ -398,4 +434,27 @@ List<SemanticsData> _collectAllSemanticNodes(WidgetTester tester) {
     visit(owner!.rootSemanticsNode!);
   }
   return result;
+}
+
+Future<List<String>> _pumpLinkLabels(WidgetTester tester, String html) async {
+  final handle = tester.ensureSemantics();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 400,
+          height: 600,
+          child: HyperViewer(mode: HyperRenderMode.sync, html: html),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  final labels = _collectAllSemanticNodes(tester)
+      .where((d) => d.hasFlag(SemanticsFlag.isLink))
+      .map((d) => d.label)
+      .toList();
+  handle.dispose();
+  return labels;
 }

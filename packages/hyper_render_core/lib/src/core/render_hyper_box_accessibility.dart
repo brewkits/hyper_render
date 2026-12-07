@@ -57,8 +57,23 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
   String _buildTextContentForSemantics() {
     if (_document == null) return '';
 
+    // Content a child widget renders (a flex/grid item, a table cell, a
+    // `<details>` body) is announced by that widget, so repeating it here
+    // makes a screen reader read it twice. Atomic children are kept: an image
+    // announces its alt text only through this label.
+    final ownedByChildWidget = Set<UDTNode>.identity();
+    for (RenderBox? child = firstChild; child != null;) {
+      final data = child.parentData! as HyperBoxParentData;
+      final source = data.sourceNode;
+      if (source != null && source.type != NodeType.atomic) {
+        ownedByChildWidget.add(source);
+      }
+      child = data.nextSibling;
+    }
+
     final buffer = StringBuffer();
-    _document!.traverse((node) {
+    void visit(UDTNode node) {
+      if (ownedByChildWidget.contains(node)) return;
       switch (node.type) {
         case NodeType.text:
           buffer.write((node as TextNode).text);
@@ -84,7 +99,10 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
         default:
           break;
       }
-    });
+      node.children.forEach(visit);
+    }
+
+    visit(_document!);
 
     return buffer.toString().trim();
   }
@@ -96,9 +114,10 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
   /// **Headings** are sourced from [headingAnchors] (populated by layout),
   /// so this does not re-walk fragments for heading detection.
   ///
-  /// **Links** are found by iterating [_fragments] and walking each fragment's
-  /// `sourceNode.parent` chain to detect an `<a href>` ancestor.  Consecutive
-  /// fragments sharing the same anchor node are merged into one semantic node.
+  /// **Links** are found by iterating the fragments of each laid-out line in
+  /// [_lines] and walking each fragment's `sourceNode.parent` chain to detect
+  /// an `<a href>` ancestor.  Consecutive fragments on a line sharing the same
+  /// anchor node are merged into one semantic node.
   ///
   /// The result is capped at [_kMaxSemanticAnchors] to guard against
   /// adversarially large documents filling the accessibility tree.
@@ -126,8 +145,8 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
     }
 
     // ── Links ────────────────────────────────────────────────────────────
-    // Walk fragments, grouping consecutive fragments that share the same
-    // <a> ancestor node into a single semantic link node.
+    // Walk each line's fragments, grouping consecutive fragments that share
+    // the same <a> ancestor node into a single semantic link node.
     String? currentAnchorId;
     String? currentHref;
     Rect? currentRect;
@@ -137,9 +156,11 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
     final Map<String, UDTNode> anchorNodeById = {};
 
     void flushLink() {
-      if (currentAnchorId == null || currentRect == null) return;
-      if (currentHref == null) {
+      if (currentAnchorId == null ||
+          currentHref == null ||
+          currentRect == null) {
         currentAnchorId = null;
+        currentHref = null;
         currentRect = null;
         linkTextBuffer.clear();
         return;
@@ -164,98 +185,92 @@ extension _RenderHyperBoxAccessibility on RenderHyperBox {
       linkTextBuffer.clear();
     }
 
-    for (int i = 0; i < _fragments.length; i++) {
-      final fragment = _fragments[i];
-      // Block/inline markers carry no text; flush any open link.
-      if (fragment is _BlockStartFragment ||
-          fragment is _BlockEndFragment ||
-          fragment is _InlineStartFragment ||
-          fragment is _InlineEndFragment ||
-          fragment is _ListMarkerFragment) {
-        flushLink();
-        continue;
-      }
+    for (final line in _lines) {
+      for (final fragment in line.fragments) {
+        if (fragment.type == FragmentType.atomic) {
+          flushLink();
+          continue;
+        }
 
-      // ── Image alt-text semantic nodes (WCAG 1.1.1) ──────────────────────
-      if (fragment.type == FragmentType.atomic) {
-        final srcNode = fragment.sourceNode;
-        if (srcNode is AtomicNode &&
-            srcNode.tagName == 'img' &&
-            srcNode.alt != null &&
-            srcNode.alt!.isNotEmpty) {
-          final fRect = fragment.rect;
-          if (fRect != null && anchors.length < _kMaxSemanticAnchors) {
-            anchors.add(_SemanticAnchor(
-              rect: fRect,
-              label: srcNode.alt!,
-              isHeading: false,
-              isImage: true,
-            ));
+        // Walk the source node's parent chain looking for an <a href> ancestor.
+        String? href;
+        String? anchorNodeId;
+        UDTNode? node = fragment.sourceNode;
+        while (node != null) {
+          if (node.tagName == 'a') {
+            final h = node.attributes['href'];
+            if (h != null && h.isNotEmpty) {
+              href = h;
+              anchorNodeId = node.id;
+              anchorNodeById[node.id] = node;
+            }
+            break;
+          }
+          node = node.parent;
+        }
+
+        if (anchorNodeId == null) {
+          flushLink();
+          continue;
+        }
+
+        // Different link → flush previous and start new.
+        if (anchorNodeId != currentAnchorId) {
+          flushLink();
+          currentAnchorId = anchorNodeId;
+          currentHref = href;
+        }
+
+        // Extend bounding rect.
+        final fRect = fragment.rect;
+        if (fRect != null) {
+          if (currentRect == null) {
+            currentRect = fRect;
+          } else {
+            currentRect = Rect.fromLTRB(
+              fRect.left < currentRect!.left ? fRect.left : currentRect!.left,
+              fRect.top < currentRect!.top ? fRect.top : currentRect!.top,
+              fRect.right > currentRect!.right
+                  ? fRect.right
+                  : currentRect!.right,
+              fRect.bottom > currentRect!.bottom
+                  ? fRect.bottom
+                  : currentRect!.bottom,
+            );
           }
         }
-        flushLink();
-        continue;
-      }
 
-      // Walk the source node's parent chain looking for an <a href> ancestor.
-      String? href;
-      String? anchorNodeId;
-      UDTNode? node = fragment.sourceNode;
-      while (node != null) {
-        if (node.tagName == 'a') {
-          final h = node.attributes['href'];
-          if (h != null && h.isNotEmpty) {
-            href = h;
-            anchorNodeId = node.id;
-            anchorNodeById[node.id] = node;
-          }
-          break;
-        }
-        node = node.parent;
-      }
-
-      if (anchorNodeId == null) {
-        flushLink();
-        continue;
-      }
-
-      // Different link OR Different Line → flush previous and start new.
-      // This ensures multiline links have distinct hit targets per line.
-      final currentLineIndex = fragment.lineIndex;
-      final previousLineIndex = i > 0 ? _fragments[i - 1].lineIndex : -1;
-
-      if (anchorNodeId != currentAnchorId ||
-          currentLineIndex != previousLineIndex) {
-        flushLink();
-        currentAnchorId = anchorNodeId;
-        currentHref = href;
-      }
-
-      // Extend bounding rect.
-      final fRect = fragment.rect;
-      if (fRect != null) {
-        if (currentRect == null) {
-          currentRect = fRect;
-        } else {
-          currentRect = Rect.fromLTRB(
-            fRect.left < currentRect!.left ? fRect.left : currentRect!.left,
-            fRect.top < currentRect!.top ? fRect.top : currentRect!.top,
-            fRect.right > currentRect!.right ? fRect.right : currentRect!.right,
-            fRect.bottom > currentRect!.bottom
-                ? fRect.bottom
-                : currentRect!.bottom,
-          );
+        // Accumulate label text.
+        final text = fragment.text;
+        if (text != null && text.trim().isNotEmpty) {
+          if (linkTextBuffer.isNotEmpty) linkTextBuffer.write(' ');
+          linkTextBuffer.write(text.trim());
         }
       }
+      // Different line → flush, so multiline links have distinct hit targets
+      // per line.
+      flushLink();
+    }
 
-      // Accumulate label text.
-      final text = fragment.text;
-      if (text != null && text.trim().isNotEmpty) {
-        if (linkTextBuffer.isNotEmpty) linkTextBuffer.write(' ');
-        linkTextBuffer.write(text.trim());
+    // ── Image alt-text semantic nodes (WCAG 1.1.1) ───────────────────────
+    for (final fragment in _fragments) {
+      final srcNode = fragment.sourceNode;
+      if (fragment.type == FragmentType.atomic &&
+          srcNode is AtomicNode &&
+          srcNode.tagName == 'img' &&
+          srcNode.alt != null &&
+          srcNode.alt!.isNotEmpty) {
+        final fRect = fragment.rect;
+        if (fRect != null && anchors.length < _kMaxSemanticAnchors) {
+          anchors.add(_SemanticAnchor(
+            rect: fRect,
+            label: srcNode.alt!,
+            isHeading: false,
+            isImage: true,
+          ));
+        }
       }
     }
-    flushLink();
 
     if (anchors.length > _kMaxSemanticAnchors) {
       return anchors.sublist(0, _kMaxSemanticAnchors);
