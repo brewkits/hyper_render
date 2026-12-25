@@ -18,8 +18,11 @@ environment:
   flutter: '>=3.10.0'
 
 topics:
-  - flutter
+  - html
   - html-renderer
+  - css
+  - parser
+  - richtext
   - html-parser
   - css
   - xss-sanitization
