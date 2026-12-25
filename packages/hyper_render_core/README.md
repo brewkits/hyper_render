@@ -1,4 +1,17 @@
+<div align="center">
+
 # hyper_render_core
+
+**Single-`RenderObject` layout & Universal Document Tree (UDT) core engine for HyperRender**
+
+[![pub.dev](https://img.shields.io/pub/v/hyper_render_core?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/hyper_render_core)
+[![pub points](https://img.shields.io/pub/points/hyper_render_core?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/hyper_render_core/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/hyper_render/analyze.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/hyper_render/actions)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](https://opensource.org/licenses/MIT)
+
+</div>
+
+---
 
 Core rendering engine for [HyperRender](https://pub.dev/packages/hyper_render) — the single `RenderObject` that drives CSS float layout, crash-free text selection, and CJK/Furigana typography in Flutter.
 
@@ -10,7 +23,7 @@ Most apps should depend on [`hyper_render`](https://pub.dev/packages/hyper_rende
 
 ```yaml
 dependencies:
-  hyper_render_core: ^1.13.0
+  hyper_render_core: ^1.15.2
 ```
 
 ---
@@ -142,3 +155,11 @@ Implement these to extend the engine:
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [HyperRender Monorepo](https://github.com/brewkits/hyper_render) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/hyper_render_core) &nbsp;·&nbsp; [Live Playground](https://brewkits.github.io/hyper_render/)
+
+</div>
