@@ -1,33 +1,28 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/brewkits/hyper_render/main/assets/logo.svg" width="96" alt="HyperRender logo" />
+<img src="https://raw.githubusercontent.com/brewkits/hyper_render/main/assets/logo.svg" height="104" alt="HyperRender logo" />
 
 # HyperRender
 
-### The only Flutter HTML renderer with CSS float layout.
+**Single-`RenderObject` HTML, Markdown & Quill Delta layout engine for Flutter**
 
-[![pub.dev](https://img.shields.io/pub/v/hyper_render.svg?label=pub.dev&color=0175C2)](https://pub.dev/packages/hyper_render)
-[![pub points](https://img.shields.io/pub/points/hyper_render?label=pub%20points&color=00b4ab)](https://pub.dev/packages/hyper_render/score)
-[![likes](https://img.shields.io/pub/likes/hyper_render?color=FF6B6B)](https://pub.dev/packages/hyper_render/score)
-[![CI](https://github.com/brewkits/hyper_render/actions/workflows/analyze.yml/badge.svg)](https://github.com/brewkits/hyper_render/actions)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Flutter](https://img.shields.io/badge/Flutter-3.10+-54C5F8.svg?logo=flutter)](https://flutter.dev)
+*CSS `float` · Flexbox & Grid · CJK Ruby/Furigana · Crash-free selection · Real-time AI/LLM token streaming · XSS-safe by default*
 
-**CSS float · crash-free selection · AI/LLM streaming · CJK/Furigana · `@keyframes` · 2 490+ tests · XSS-safe · Zero Gradle config**
+[![pub.dev](https://img.shields.io/pub/v/hyper_render?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/hyper_render)
+[![pub points](https://img.shields.io/pub/points/hyper_render?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/hyper_render/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/hyper_render/analyze.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/hyper_render/actions)
+[![Flutter](https://img.shields.io/badge/Flutter-3.10%2B-0284C7?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS%20%7C%20Web%20%7C%20Desktop-1F2937?style=flat-square)](https://pub.dev/packages/hyper_render)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](LICENSE)
+[![Live Playground](https://img.shields.io/badge/Playground-Try_in_Browser-4F46E5?style=flat-square)](https://brewkits.github.io/hyper_render/)
 
-<br/>
-
-[![Try Live Web Demo](https://img.shields.io/badge/🌐_Live_Demo-Try_in_Browser-blueviolet?style=for-the-badge)](https://brewkits.github.io/hyper_render/)
-
-<br/>
-
-[**Live Web Playground**](https://brewkits.github.io/hyper_render/) · [**Quick Start**](#-quick-start) · [**AI Streaming**](#-aillm-real-time-streaming) · [**30s Migration**](#-30-second-drop-in-migration-from-flutter_html) · [**Why Switch?**](#️-why-switch-the-architecture-argument) · [**API**](#-api-reference) · [**Packages**](#-packages)
+[Live Web Playground](https://brewkits.github.io/hyper_render/) &nbsp;·&nbsp; [30s Migration](#30-second-drop-in-migration-from-flutter_html) &nbsp;·&nbsp; [Quick Start](#quick-start) &nbsp;·&nbsp; [AI Streaming](#aillm-real-time-streaming) &nbsp;·&nbsp; [Architecture](#why-switch-the-architecture-argument) &nbsp;·&nbsp; [API Reference](#api-reference) &nbsp;·&nbsp; [Packages](#packages)
 
 </div>
 
 ---
 
-## ⚡ 30-Second Drop-in Migration from `flutter_html`
+## 30-Second Drop-in Migration from `flutter_html`
 
 Already using `flutter_html`? You don't need to rewrite your widget tree or learn a new API. Just change your single import:
 
@@ -64,7 +59,7 @@ Html(
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ```yaml
 dependencies:
@@ -84,7 +79,7 @@ Zero configuration. XSS sanitization is **on by default**. No Gradle setup requi
 
 ---
 
-## 🤖 AI / LLM Real-Time Streaming
+## AI/LLM Real-Time Streaming
 
 Render live streaming token feeds from **Google Gemini, OpenAI ChatGPT, Anthropic Claude**, or WebSocket backends with frame-aligned, adaptively-throttled updates and automatic transient syntax repair.
 
@@ -107,7 +102,7 @@ HyperViewer.streaming(
 
 ---
 
-## 🏗️ Why Switch? The Architecture Argument
+## Why Switch: The Architecture Argument
 
 Most Flutter HTML libraries map each HTML tag to a Flutter widget. A 3 000-word article becomes **500+ nested widgets** — and some layout primitives simply cannot be expressed that way:
 
@@ -335,7 +330,7 @@ HyperViewer(
 
 ---
 
-## 📖 API Reference
+## API Reference
 
 ### `HyperViewer`
 
@@ -495,7 +490,7 @@ HTML / Markdown / Quill Delta
 
 ---
 
-## ♿ Accessibility (WCAG 2.1 AA)
+## Accessibility (WCAG 2.1 AA)
 
 - **Image alt text** (WCAG 1.1.1): `<img alt="…">` elements produce a discrete `SemanticsNode` at the image's layout rect — screen-reader users can navigate to images element-by-element.
 - **`aria-label` on links** (WCAG 4.1.2): `<a aria-label="…">` uses the attribute value as the accessible label instead of text content.
@@ -507,7 +502,7 @@ HTML / Markdown / Quill Delta
 
 ---
 
-## 📦 Packages
+## Packages
 
 | Package | pub.dev | Description |
 |---------|---------|-------------|
@@ -626,8 +621,6 @@ MIT — see [LICENSE](LICENSE).
 
 <div align="center">
 
-[![GitHub stars](https://img.shields.io/github/stars/brewkits/hyper_render?style=social)](https://github.com/brewkits/hyper_render)
-
-[pub.dev](https://pub.dev/packages/hyper_render) · [API docs](https://pub.dev/documentation/hyper_render/latest/) · [Changelog](CHANGELOG.md) · [Roadmap](doc/ROADMAP.md)
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [Library Page](https://brewkits.dev/libraries/hyper-render) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/hyper_render) &nbsp;·&nbsp; [API Docs](https://pub.dev/documentation/hyper_render/latest/) &nbsp;·&nbsp; [Live Playground](https://brewkits.github.io/hyper_render/) &nbsp;·&nbsp; [Changelog](CHANGELOG.md)
 
 </div>
