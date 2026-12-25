@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "HyperRender"
+abstract: "Single-RenderObject HTML, Markdown & Quill Delta engine for Flutter. CSS float, flexbox, grid, tables, CJK Ruby/furigana, crash-free selection, real-time AI/LLM token streaming & 1-line drop-in migration from flutter_html. XSS-safe by default."
+authors:
+  - family-names: "Nguyen"
+    given-names: "Tuan Viet"
+    orcid: "https://orcid.org/0009-0009-7570-8672"
+    affiliation: "BrewKits"
+license: MIT
+repository-code: "https://github.com/brewkits/hyper_render"
+url: "https://brewkits.dev/libraries"
+keywords:
+  - ai-chat
+  - cjk
+  - css
+  - css-grid
+  - dart
+  - flexbox
+  - flutter
+  - flutter-html
