@@ -1,4 +1,17 @@
+<div align="center">
+
 # hyper_render_math
+
+**High-performance LaTeX & MathML formula rendering add-on for HyperRender**
+
+[![pub.dev](https://img.shields.io/pub/v/hyper_render_math?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/hyper_render_math)
+[![pub points](https://img.shields.io/pub/points/hyper_render_math?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/hyper_render_math/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/hyper_render/analyze.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/hyper_render/actions)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](https://opensource.org/licenses/MIT)
+
+</div>
+
+---
 
 Mathematical formula rendering plugin for [HyperRender](https://pub.dev/packages/hyper_render).
 Renders `<math>` and `<latex>` tags using [flutter_math_fork](https://pub.dev/packages/flutter_math_fork) for high-performance LaTeX typesetting.
@@ -84,3 +97,11 @@ so you can identify and fix the malformed formula.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [HyperRender Monorepo](https://github.com/brewkits/hyper_render) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/hyper_render_math) &nbsp;·&nbsp; [Live Playground](https://brewkits.github.io/hyper_render/)
+
+</div>
