@@ -18,8 +18,11 @@ environment:
   flutter: '>=3.10.0'
 
 topics:
-  - flutter
   - syntax-highlighting
+  - code
+  - markdown
+  - html
+  - richtext
   - code-highlight
 
 dependencies:
