@@ -6,10 +6,11 @@ repository: https://github.com/brewkits/hyper_render/tree/main/packages/hyper_re
 issue_tracker: https://github.com/brewkits/hyper_render/issues
 
 topics:
-  - flutter
-  - math-rendering
   - latex
   - mathml
+  - math
+  - equations
+  - richtext
 
 platforms:
   android:
