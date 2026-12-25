@@ -18,8 +18,11 @@ environment:
   flutter: '>=3.10.0'
 
 topics:
-  - flutter
   - epub
+  - ebook
+  - reader
+  - html
+  - richtext
   - ebook-reader
 
 dependencies:
