@@ -1,4 +1,17 @@
+<div align="center">
+
 # hyper_render_epub
+
+**EPUB 2/3 container parser, TOC/spine resolver & chapter reader add-on for HyperRender**
+
+[![pub.dev](https://img.shields.io/pub/v/hyper_render_epub?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/hyper_render_epub)
+[![pub points](https://img.shields.io/pub/points/hyper_render_epub?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/hyper_render_epub/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/hyper_render/analyze.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/hyper_render/actions)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](https://opensource.org/licenses/MIT)
+
+</div>
+
+---
 
 EPUB container support for [HyperRender](https://pub.dev/packages/hyper_render). Unzips an
 `.epub`, parses its OPF manifest/spine/table-of-contents, and resolves each chapter to
@@ -195,3 +208,11 @@ something a container/CSS-inlining layer can paper over.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [HyperRender Monorepo](https://github.com/brewkits/hyper_render) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/hyper_render_epub) &nbsp;·&nbsp; [Live Playground](https://brewkits.github.io/hyper_render/)
+
+</div>
