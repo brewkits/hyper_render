@@ -1,4 +1,17 @@
+<div align="center">
+
 # hyper_render_devtools
+
+**Flutter DevTools inspector for HyperRender UDT trees, computed CSS, layout timings & selection ranges**
+
+[![pub.dev](https://img.shields.io/pub/v/hyper_render_devtools?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/hyper_render_devtools)
+[![pub points](https://img.shields.io/pub/points/hyper_render_devtools?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/hyper_render_devtools/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/hyper_render/analyze.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/hyper_render/actions)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](https://opensource.org/licenses/MIT)
+
+</div>
+
+---
 
 Flutter DevTools extension for [HyperRender](https://github.com/brewkits/hyper_render) — inspect UDT node trees, computed styles, layout fragments, and performance metrics directly inside Flutter DevTools.
 
@@ -132,3 +145,11 @@ The `devtools_ui` sub-directory contains the Flutter Web source for the panel UI
 | **[hyper_render_devtools](https://pub.dev/packages/hyper_render_devtools)** | **Flutter DevTools inspector** ← you are here |
 
 [Source](https://github.com/brewkits/hyper_render/tree/main/packages/hyper_render_devtools) · [Issues](https://github.com/brewkits/hyper_render/issues) · [Changelog](CHANGELOG.md)
+
+---
+
+<div align="center">
+
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [HyperRender Monorepo](https://github.com/brewkits/hyper_render) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/hyper_render_devtools) &nbsp;·&nbsp; [Live Playground](https://brewkits.github.io/hyper_render/)
+
+</div>
