@@ -1,4 +1,17 @@
+<div align="center">
+
 # hyper_render_markdown
+
+**Standalone GitHub Flavored Markdown (GFM) parser producing HyperRender UDT nodes**
+
+[![pub.dev](https://img.shields.io/pub/v/hyper_render_markdown?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/hyper_render_markdown)
+[![pub points](https://img.shields.io/pub/points/hyper_render_markdown?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/hyper_render_markdown/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/hyper_render/analyze.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/hyper_render/actions)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](https://opensource.org/licenses/MIT)
+
+</div>
+
+---
 
 Markdown parsing plugin for [HyperRender](https://pub.dev/packages/hyper_render) with GitHub Flavored Markdown (GFM) support.
 
@@ -93,3 +106,11 @@ HyperRenderWidget(
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [HyperRender Monorepo](https://github.com/brewkits/hyper_render) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/hyper_render_markdown) &nbsp;·&nbsp; [Live Playground](https://brewkits.github.io/hyper_render/)
+
+</div>
