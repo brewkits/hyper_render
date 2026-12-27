@@ -97,10 +97,9 @@ class _AutoPlayerHostState extends State<AutoPlayerHost> {
   final HyperViewerController _viewerController = HyperViewerController();
   Timer? _scrollTimer;
 
-  ScrollController get _activeController =>
-      widget.demoName == 'performance'
-          ? _viewerController.scrollController
-          : _scrollController;
+  ScrollController get _activeController => widget.demoName == 'performance'
+      ? _viewerController.scrollController
+      : _scrollController;
 
   @override
   void initState() {
@@ -416,7 +415,8 @@ class _AutoPlayerHostState extends State<AutoPlayerHost> {
         accent = const Color(0xFF7C3AED);
         mode = HyperRenderMode.virtualized;
         final buf = StringBuffer();
-        buf.write('<div style="font-family: sans-serif; padding: 18px 16px; color: #0F172A;">');
+        buf.write(
+            '<div style="font-family: sans-serif; padding: 18px 16px; color: #0F172A;">');
         buf.write('''
 <div style="background: #0F172A; color: #FFFFFF; padding: 18px 20px; border-radius: 14px; margin-bottom: 16px;">
   <p style="font-size: 11px; letter-spacing: 1.5px; color: #C084FC; font-weight: bold; margin: 0 0 6px 0;">HYPER_RENDER_MODE.VIRTUALIZED</p>
