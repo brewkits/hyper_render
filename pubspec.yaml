@@ -1,17 +1,18 @@
 name: hyper_render
-description: "The only Flutter HTML/Markdown renderer with CSS float layout, crash-free text selection at any document size, CJK Ruby typography, and AI/LLM token streaming."
-version: 1.15.2
-homepage: https://github.com/brewkits/hyper_render
+description: "Flutter HTML & Markdown engine with CSS float layout, virtualized 60fps scroll, crash-free text selection, CJK Ruby typography, and LLM token streaming."
+version: 1.15.3
+homepage: https://brewkits.dev/hyper_render/
 repository: https://github.com/brewkits/hyper_render
 issue_tracker: https://github.com/brewkits/hyper_render/issues
+documentation: https://brewkits.dev/hyper_render/
 
 # Topics for pub.dev discovery
 topics:
   - html
   - markdown
-  - rendering
-  - richtext
   - css
+  - streaming
+  - widgets
 
 platforms:
   android:
